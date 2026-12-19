@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WOODYZ Capture</title><link rel="stylesheet" href="popup.css"></head><body>
+  <header><div class="mark">W</div><div><b>WOODYZ</b><span>Listing Capture</span></div></header>
+  <main>
+    <p class="hint">Capture only the page you are viewing. Review fields in Listing Lab before using them.</p>
+    <label>WOODYZ app URL<input id="appUrl" type="url" placeholder="http://localhost:4173/index.html"></label>
+    <div class="actions"><button id="collectProduct">Collect product</button><button id="collectReference" class="secondary">Save as competitor reference</button></div>
+    <button id="collectVisible" class="link-button">Collect visible search results</button>
+    <p id="status" class="status"></p>
+    <div class="safety">User-triggered only. No background scraping, password collection or CAPTCHA bypass.</div>
+  </main><script src="popup.js"></script>
+</body></html>

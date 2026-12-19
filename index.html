@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f4f0e7" />
+  <meta name="description" content="A private listing improvement workspace for Amazon and Flipkart sellers." />
+  <title>WOODYZ Listing Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">W</div>
+        <div>
+          <div class="eyebrow">WOODYZ</div>
+          <div class="brand-name">Listing Lab</div>
+        </div>
+      </div>
+      <div class="local-pill"><span class="status-dot"></span> Private &amp; local</div>
+      <div class="sidebar-label">Workspace</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Overview</span></button>
+        <button class="nav-item" data-view="listing"><span class="nav-icon">✎</span><span>Listing Lab</span><span class="nav-count" id="listingNavCount">0</span></button>
+        <button class="nav-item" data-view="research"><span class="nav-icon">⌕</span><span>Product Research</span><span class="nav-count warm" id="researchNavCount">0</span></button>
+        <button class="nav-item" data-view="library"><span class="nav-icon">▤</span><span>Rule library</span></button>
+        <button class="nav-item" data-view="economics"><span class="nav-icon">₹</span><span>Economics</span></button>
+        <button class="nav-item" data-view="daily"><span class="nav-icon">↗</span><span>Daily log</span></button>
+        <button class="nav-item" data-view="weekly"><span class="nav-icon">◷</span><span>Weekly review</span><span class="nav-count warm" id="weeklyNavCount">—</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-note">
+        <div class="eyebrow">The operating rule</div>
+        <p>Use native marketplace evidence first. Mark estimates as estimates. Improve one thing at a time.</p>
+      </div>
+      <button class="nav-item settings-link" data-view="backup"><span class="nav-icon">⚙</span><span>Backup &amp; setup</span></button>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="breadcrumb">WOODYZ / <span id="breadcrumbCurrent">Overview</span></div>
+          <div class="topbar-date" id="topbarDate"></div>
+        </div>
+        <div class="top-actions">
+          <button class="button button-quiet" id="exportTopButton">↓ Export</button>
+          <label class="button button-quiet file-button">↑ Import<input type="file" id="importInput" accept="application/json" hidden /></label>
+          <button class="button button-primary" data-view="listing">Improve a listing <span>↗</span></button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview" data-title="Overview">
+        <div class="hero-row">
+          <div>
+            <div class="eyebrow terracotta">YOUR SELLER WORKSHOP</div>
+            <h1>Make the listing<br /><em>earn its click.</em></h1>
+            <p class="hero-copy">A small, evidence-led workspace for better product pages, healthier contribution, and fewer avoidable returns.</p>
+            <div class="hero-actions">
+              <button class="button button-primary" data-view="listing">Open Listing Lab <span>→</span></button>
+              <button class="button button-outline" data-view="weekly">Run this week’s review</button>
+            </div>
+          </div>
+          <div class="hero-aside">
+            <div class="hero-aside-label">MANUAL WEEKLY UPDATE</div>
+            <div class="focus-card">
+              <div class="focus-number">01</div>
+              <div>
+                <strong>Refresh marketplace evidence</strong>
+                <p>Capture your listing and competitor pages with the extension. Re-capturing the same page replaces its saved record.</p>
+              </div>
+            </div>
+            <div class="focus-foot"><span class="signal-dot green"></span> Stored in this browser only</div>
+          </div>
+        </div>
+
+        <div class="metric-strip">
+          <div class="metric-block"><span class="metric-label">LISTING HEALTH</span><strong id="overviewHealth">—</strong><small>Checklist score</small></div>
+          <div class="metric-block"><span class="metric-label">7-DAY ORDERS</span><strong id="overviewOrders">—</strong><small id="overviewOrdersDelta">Add your report data</small></div>
+          <div class="metric-block"><span class="metric-label">RETURN RATE</span><strong id="overviewReturns">—</strong><small>From your saved report data</small></div>
+          <div class="metric-block metric-action"><span class="metric-label">NEXT CHECK-IN</span><strong id="overviewNextReview">Manual</strong><small>Update with the extension</small></div>
+        </div>
+
+        <div class="section-heading-row">
+          <div><div class="eyebrow">THE WORKBENCH</div><h2>Four small loops. One better listing.</h2></div>
+          <span class="section-meta">No subscriptions. No credentials.</span>
+        </div>
+        <div class="workbench-grid">
+          <button class="workbench-card" data-view="listing"><span class="card-index">01</span><span class="card-icon terracotta-bg">✎</span><strong>Listing Lab</strong><p>Draft, score and copy a clearer listing.</p><span class="card-link">Open lab →</span></button>
+          <button class="workbench-card" data-view="research"><span class="card-index">02</span><span class="card-icon green-bg">⌕</span><strong>Product Research</strong><p>Capture competitors, mine review language and draft from evidence.</p><span class="card-link">Open studio →</span></button><button class="workbench-card" data-view="library"><span class="card-index">03</span><span class="card-icon green-bg">▤</span><strong>Rule library</strong><p>Save what works as reusable playbooks.</p><span class="card-link">Browse rules →</span></button>
+          <button class="workbench-card" data-view="economics"><span class="card-index">04</span><span class="card-icon amber-bg">₹</span><strong>Unit economics</strong><p>Know the price floor before you advertise.</p><span class="card-link">Check margin →</span></button>
+          <button class="workbench-card" data-view="weekly"><span class="card-index">05</span><span class="card-icon ink-bg">◷</span><strong>Weekly review</strong><p>Keep, change or stop the next experiment.</p><span class="card-link">Review progress →</span></button>
+        </div>
+
+        <div class="split-section">
+          <div class="panel compact-panel">
+            <div class="panel-header"><div><div class="eyebrow">ACTIVE PRODUCT</div><h3 id="overviewProductName">No product saved</h3></div><span class="tag tag-green" id="overviewMarketplace">Add listing</span></div>
+            <div class="product-summary"><div class="product-swatch">▦</div><div><strong id="overviewProductTitle">Capture your listing or enter its details</strong><p id="overviewProductFacts">Your saved listing appears here.</p></div><button class="icon-button" data-view="listing" aria-label="Edit product">↗</button></div>
+            <div class="mini-progress"><div class="mini-progress-label"><span>Listing completeness</span><strong id="overviewCompleteness">—</strong></div><div class="progress-track"><span id="overviewProgress" style="width:0"></span></div></div>
+          </div>
+          <div class="panel compact-panel action-panel"><div class="panel-header"><div><div class="eyebrow">NEXT ACTION</div><h3>Start with your own listing</h3></div></div><p class="action-copy">Capture a product page with the extension, then review the saved listing facts and competitor evidence.</p><button class="button button-dark" data-view="listing">Open Listing Lab <span>→</span></button></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-listing" data-title="Listing Lab">
+        <div class="page-heading"><div><div class="eyebrow terracotta">01 / LISTING LAB</div><h1>Turn product facts into a <em>clear promise.</em></h1><p>Write from what is true, then let the checks show you where a customer could still misunderstand.</p></div><div class="heading-actions"><button class="button button-outline" id="resetListingButton">Clear listing</button><button class="button button-primary" id="copyListingButton">Copy clean listing ↗</button></div></div>
+        <div class="listing-layout">
+          <div class="panel editor-panel">
+            <div class="panel-header"><div><div class="eyebrow">PRODUCT FACTS</div><h3>What are you actually selling?</h3></div><span class="source-label">You control the source</span></div>
+            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="divider"></div>
+            <div class="panel-header editor-subhead"><div><div class="eyebrow">LISTING DRAFT</div><h3>Say it so nobody has to guess.</h3></div><span class="character-note" id="titleCount">0 / 200</span></div>
+            <label class="field"><span>Title <small>Put the product, use case and differentiator first.</small></span><input id="titleInput" type="text" maxlength="200" /></label>
+            <label class="field"><span>Key bullets <small>One customer promise per line.</small></span><textarea id="bulletsInput" rows="6"></textarea></label>
+            <label class="field"><span>Description <small>Keep claims accurate to the product in hand.</small></span><textarea id="descriptionInput" rows="6"></textarea></label>
+            <label class="field"><span>Backend search terms <small>Amazon India check is configured to 200 UTF-8 bytes; verify current marketplace rules before relying on it.</small></span><textarea id="backendInput" rows="3"></textarea><div class="field-footer"><span id="backendBytes">0 bytes</span><span id="backendWarning" class="field-status"></span></div></label>
+            <div class="listing-output" id="listingOutput"><div class="output-label">COPY-READY OUTPUT</div><pre id="listingOutputText"></pre></div>
+          </div>
+          <aside class="listing-aside">
+            <div class="panel score-panel"><div class="score-ring" id="scoreRing"><div><strong id="listingScore">—</strong><span>/100</span></div></div><div class="score-copy"><div class="eyebrow">LISTING HEALTH · CHECKLIST SCORE</div><h3 id="scoreVerdict">Add your listing</h3><p id="scoreMessage">Capture a product page with the extension or enter your own product facts.</p><div class="source-label"><strong id="listingProductName"></strong> · <span id="listingMarketplace"></span></div></div><div class="score-breakdown" id="scoreBreakdown"></div><div class="score-actions"><button class="button button-primary full-width" id="improveListingButton" type="button">Improve listing with competitor evidence ↗</button><p class="source-label">This checklist score is not a customer star rating or a sales prediction.</p><div id="listingImprovementNotes" class="source-label"></div></div></div>
+            <div class="panel checklist-panel"><div class="panel-header"><div><div class="eyebrow">RETURN SHIELD</div><h3>Before you publish</h3></div><span class="tag tag-amber" id="checklistCount">0 / 6</span></div><div id="checklistItems" class="checklist-items"></div></div>
+            <div class="panel capture-record-panel"><div class="panel-header"><div><div class="eyebrow">SAVED PRODUCT CAPTURES</div><h3>Your captured listings</h3></div><span class="source-label">Local store</span></div><div id="productCaptureDetails"><p class="muted">No product page captured yet. Use Collect product in the extension.</p></div></div>
+            <div class="panel evidence-panel"><div class="eyebrow">WHY THIS MATTERS</div><h3>Clarity is a conversion feature.</h3><p>Most avoidable returns start with a mismatch between what the buyer imagined and what arrived. Dimensions, pieces, finish and age fit are not footnotes.</p><button class="text-button" data-view="library">See return-prevention rules →</button></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-research" data-title="Product Research Studio">
+        <div class="page-heading"><div><div class="eyebrow green-text">02 / PRODUCT RESEARCH STUDIO</div><h1>Research first. Draft with <em>proof.</em></h1><p>Keep product facts, competitor captures and customer language together. Every signal is labeled so an observed phrase never gets mistaken for search volume.</p></div><div class="heading-actions"><button class="button button-outline" id="clearResearchButton">Clear research</button><button class="button button-primary" id="generateDraftButton">Generate verified draft ↗</button></div></div>
+        <div class="research-grid">
+          <div class="panel research-product-panel"><div class="panel-header"><div><div class="eyebrow">01 / YOUR PRODUCT</div><h3>Start with what is real</h3></div><span class="source-label">Stored in this browser</span></div>
+            <label class="upload-drop" id="productImageDrop"><input type="file" id="productImageInput" accept="image/*" hidden /><span class="upload-icon">↑</span><strong>Drop a product image or choose one</strong><small>Local preview only. Nothing is uploaded.</small></label>
+            <div id="productImagePreview" class="product-image-preview hidden"></div>
+            <div class="field-grid two-col research-facts"><label class="field"><span>Product name</span><input id="researchProductName" placeholder="e.g. Wooden shape sorter" /></label><label class="field"><span>Marketplace</span><select id="researchMarketplace"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Material / finish</span><input id="researchMaterial" placeholder="Only what you can verify" /></label><label class="field"><span>Age / use case</span><input id="researchAge" placeholder="e.g. 3+ years, preschool" /></label><label class="field"><span>Exact dimensions</span><input id="researchDimensions" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>What is in the box?</span><input id="researchComponents" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="research-note"><span>◎</span><p>Drafts will not invent a feature from a competitor capture. Verify every generated line against the product in hand.</p></div>
+          </div>
+          <div class="panel competitor-panel"><div class="panel-header"><div><div class="eyebrow">02 / COMPETITOR REFERENCES</div><h3>Capture the market you can see</h3></div><span class="tag tag-amber" id="captureCount">0 saved</span></div>
+            <div class="extension-callout"><div class="extension-mark">W</div><div><strong>Manual weekly refresh · saved in this browser</strong><p>On competitor pages, choose <b>Save as competitor reference</b>. A fresh capture of the same listing replaces its saved data; different listing URLs stay as separate records.</p></div></div>
+            <label class="field"><span>Paste a capture or review text <small>One source at a time</small></span><textarea id="researchSourceText" rows="7" placeholder="Paste review text, competitor bullets, or the JSON copied by the extension..."></textarea></label>
+            <div class="capture-actions"><button class="button button-outline" id="importResearchTextButton">Add source text</button><button class="text-button" id="showExtensionHelp">How the extension works →</button></div>
+            <div id="captureList" class="capture-list"></div>
+          </div>
+        </div>
+        <div class="research-lower-grid">
+          <div class="panel signal-panel-research"><div class="panel-header"><div><div class="eyebrow">03 / EVIDENCE SIGNALS</div><h3>What customers keep saying</h3></div><button class="button button-dark" id="analyzeResearchButton">Extract signals</button></div><div class="signal-legend"><span><i class="legend-dot green"></i>Observed phrase</span><span><i class="legend-dot amber"></i>Return risk</span><span><i class="legend-dot ink"></i>Inference</span></div><div id="researchSignals" class="research-signals"><div class="empty-research">Add a competitor capture or review text, then extract the recurring language.</div></div></div>
+          <div class="panel return-risk-panel"><div class="panel-header"><div><div class="eyebrow">04 / RETURN-RISK CHECK</div><h3>Close the expectation gap</h3></div><span class="tag tag-green" id="riskSummary">No scan yet</span></div><div id="researchRisks" class="risk-list"><div class="empty-research">The scan will compare your facts with complaint patterns found in the evidence.</div></div></div>
+        </div>
+        <div class="panel draft-preview-panel"><div class="panel-header"><div><div class="eyebrow">05 / VERIFIED DRAFT</div><h3>Ready to review in Listing Lab</h3></div><span class="source-label">Evidence attached, approval still required</span></div><div id="researchDraftPreview" class="draft-preview"><div class="empty-research">Generate a draft after adding facts and evidence. It will be copied into Listing Lab for final checks.</div></div></div>
+      </section>
+
+      <section class="view" id="view-library" data-title="Rule library">
+        <div class="page-heading"><div><div class="eyebrow green-text">02 / RULE LIBRARY</div><h1>Your <em>working memory</em> for marketplace decisions.</h1><p>Save rules you want to reuse. Keep the source and confidence attached so a useful note does not become a blind assumption.</p></div><button class="button button-primary" id="addRuleButton">+ Add a rule</button></div>
+        <div class="library-toolbar"><div class="filter-tabs" id="ruleFilters"><button class="filter-tab active" data-filter="All">All <span id="allRuleCount">0</span></button><button class="filter-tab" data-filter="Listing">Listing</button><button class="filter-tab" data-filter="Returns">Returns</button><button class="filter-tab" data-filter="Keywords">Keywords</button><button class="filter-tab" data-filter="Economics">Economics</button></div><div class="search-wrap"><span>⌕</span><input id="ruleSearch" placeholder="Search your rules" /></div></div>
+        <div id="ruleGrid" class="rule-grid"></div>
+        <div class="native-note"><div class="native-note-icon">◎</div><div><div class="eyebrow">NATIVE DATA FIRST</div><h3>What counts as evidence?</h3><p>Start with Seller Central Brand Analytics, Search Query Performance and Sponsored Products reports when you have access. For Flipkart, use Seller Hub and Seller Lens reports. A keyword appearing in a competitor title is an observation—not proof of search volume.</p></div><span class="confidence-pill">VERIFIED / OBSERVED / ESTIMATE</span></div>
+      </section>
+
+      <section class="view" id="view-economics" data-title="Economics">
+        <div class="page-heading"><div><div class="eyebrow amber-text">03 / ECONOMICS</div><h1>Never buy a sale that <em>loses money.</em></h1><p>A fast, editable estimate of contribution after marketplace costs, ads and returns. Use your current seller rate card for final decisions.</p></div><span class="estimate-chip">ESTIMATE · VERIFY RATE CARD</span></div>
+        <div class="economics-layout"><div class="panel economics-inputs"><div class="panel-header"><div><div class="eyebrow">UNIT ASSUMPTIONS</div><h3>Change the levers</h3></div><span class="source-label">Your inputs</span></div><div class="field-grid two-col"><label class="field"><span>Selling price (₹)</span><input id="priceInput" type="number" min="0" step="1" /></label><label class="field"><span>GST rate (%)</span><input id="gstInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Product cost (₹)</span><input id="costInput" type="number" min="0" step="1" /></label><label class="field"><span>Packaging (₹)</span><input id="packagingInput" type="number" min="0" step="1" /></label><label class="field"><span>Marketplace fee (%)</span><input id="feeRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Fixed fee (₹)</span><input id="fixedFeeInput" type="number" min="0" step="1" /></label><label class="field"><span>Forward shipping (₹)</span><input id="shippingInput" type="number" min="0" step="1" /></label><label class="field"><span>Ad cost / order (₹)</span><input id="adInput" type="number" min="0" step="1" /></label><label class="field"><span>Return rate (%)</span><input id="returnRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Return cost / return (₹)</span><input id="returnCostInput" type="number" min="0" step="1" /></label></div><div class="economics-footnote">GST is treated here as included in the customer price: net sales = price ÷ (1 + GST). Marketplace deductions and GST handling vary by account, category and fulfilment.</div></div><div class="panel economics-result"><div class="eyebrow">CONTRIBUTION VIEW</div><div class="profit-hero"><span>Return-adjusted contribution / order</span><strong id="contributionValue">₹0</strong><b id="contributionBadge" class="tag tag-green">Healthy</b></div><div class="economics-rows" id="economicsRows"></div><div class="price-floor"><div><span class="eyebrow">ESTIMATED PRICE FLOOR</span><strong id="priceFloorValue">₹0</strong></div><p>Below this, the current assumptions do not leave a ₹50 minimum contribution.</p></div><button class="button button-dark full-width" data-view="weekly">Use this in weekly review →</button></div></div>
+        <div class="formula-strip"><div><span class="formula-number">01</span><strong>Pre-ad contribution</strong><p>Net sales − product − marketplace − fulfilment costs.</p></div><div><span class="formula-number">02</span><strong>Return-adjusted</strong><p>Subtract expected return cost from each order.</p></div><div><span class="formula-number">03</span><strong>Break-even ACOS</strong><p>Ad room ÷ attributed sales. No generic target.</p></div></div>
+      </section>
+
+      <section class="view" id="view-daily" data-title="Daily log">
+        <div class="page-heading"><div><div class="eyebrow terracotta">04 / DAILY LOG</div><h1>Notice the signal <em>before Friday.</em></h1><p>Enter the numbers from your own marketplace reports. The extension captures product pages, not seller analytics or sales performance.</p></div><span class="estimate-chip">LOCAL ONLY</span></div>
+        <div class="daily-layout"><div class="panel daily-form"><div class="panel-header"><div><div class="eyebrow">TODAY’S SNAPSHOT</div><h3>What happened?</h3></div><span class="source-label">From your reports</span></div><div class="field-grid two-col"><label class="field"><span>Date</span><input id="dailyDateInput" type="date" /></label><label class="field"><span>Marketplace</span><select id="dailyMarketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Visits / sessions</span><input id="dailyVisitsInput" type="number" min="0" /></label><label class="field"><span>Clicks</span><input id="dailyClicksInput" type="number" min="0" /></label><label class="field"><span>Orders</span><input id="dailyOrdersInput" type="number" min="0" /></label><label class="field"><span>Returns</span><input id="dailyReturnsInput" type="number" min="0" /></label><label class="field"><span>Sales (₹)</span><input id="dailySalesInput" type="number" min="0" /></label><label class="field"><span>Ad spend (₹)</span><input id="dailyAdSpendInput" type="number" min="0" /></label></div><label class="field"><span>What did you change or notice?</span><textarea id="dailyNotesInput" rows="4" placeholder="Add your own weekly observation."></textarea></label><button class="button button-primary" id="saveDailyButton">Save daily snapshot →</button></div><div class="panel signal-panel"><div class="eyebrow">QUICK SIGNALS</div><h3>Today, in context</h3><div class="signal-big-row"><div><strong id="dailyConversion">0%</strong><span>conversion</span></div><div><strong id="dailyReturnRate">0%</strong><span>return rate</span></div></div><div class="signal-callout"><span class="signal-dot amber"></span><p id="dailySignalText">Add today’s numbers to see what deserves attention.</p></div><div class="small-rule"></div><p class="muted">This is observation, not attribution. Do not treat a one-day change as proof that a listing edit caused a result.</p></div></div>
+        <div class="panel table-panel"><div class="panel-header"><div><div class="eyebrow">RECENT OBSERVATIONS</div><h3>Your evidence trail</h3></div><span class="source-label" id="dailyCountLabel">0 entries</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Marketplace</th><th>Visits</th><th>Orders</th><th>Sales</th><th>Returns</th><th>Note</th></tr></thead><tbody id="dailyTableBody"></tbody></table></div></div>
+      </section>
+
+      <section class="view" id="view-weekly" data-title="Weekly review">
+        <div class="page-heading"><div><div class="eyebrow ink-text">05 / WEEKLY REVIEW</div><h1>Keep, change, or <em>stop the experiment.</em></h1><p>Use your manually updated marketplace data. WOODYZ does not schedule captures or scrape in the background.</p></div><button class="button button-primary" id="saveExperimentButton">Save next experiment</button></div>
+        <div class="review-summary"><div class="review-verdict" id="reviewVerdict"><span class="eyebrow">THIS WEEK’S VERDICT</span><strong>Build the evidence.</strong><p>Log at least a few observations, then come back here to make the next call.</p></div><div class="review-metrics"><div><span>Orders</span><strong id="reviewOrdersMetric">—</strong><small id="reviewOrdersDelta">No comparison yet</small></div><div><span>Conversion</span><strong id="reviewConversionMetric">—</strong><small id="reviewConversionDelta">No comparison yet</small></div><div><span>Return rate</span><strong id="reviewReturnMetric">—</strong><small id="reviewReturnDelta">No comparison yet</small></div></div></div>
+        <div class="weekly-layout"><div class="panel experiment-panel"><div class="panel-header"><div><div class="eyebrow">NEXT EXPERIMENT</div><h3>Make the next week testable</h3></div><span class="tag tag-amber">One change only</span></div><label class="field"><span>Hypothesis</span><input id="experimentHypothesis" type="text" placeholder="If I make X clearer, Y should improve because Z." /></label><label class="field"><span>Change to make</span><textarea id="experimentChange" rows="3" placeholder="Example: Put 28 × 20 cm and 6 pieces in the first two bullets."></textarea></label><div class="field-grid two-col"><label class="field"><span>Start date</span><input id="experimentStart" type="date" /></label><label class="field"><span>Review date</span><input id="experimentReview" type="date" /></label></div><label class="field"><span>Success signal</span><select id="experimentSuccess"><option>More orders at similar traffic</option><option>Higher conversion rate</option><option>Lower return rate</option><option>Better contribution per order</option><option>Fewer customer questions</option></select></label><div id="savedExperiment" class="saved-experiment hidden"></div></div><div class="panel review-rules"><div class="eyebrow">THE REVIEW RULE</div><h3>Do not change five things at once.</h3><div class="review-rule-list"><div><span>01</span><p><strong>Look</strong> at orders, conversion and returns together.</p></div><div><span>02</span><p><strong>Name</strong> what changed, and what did not.</p></div><div><span>03</span><p><strong>Choose</strong> one edit with a clear success signal.</p></div><div><span>04</span><p><strong>Wait</strong> long enough to observe; do not promise seven days is magic.</p></div></div></div></div>
+        <div class="panel weekly-history"><div class="panel-header"><div><div class="eyebrow">EXPERIMENT HISTORY</div><h3>What you have tried</h3></div><span class="source-label" id="experimentCountLabel">0 saved</span></div><div id="experimentHistory"></div></div>
+      </section>
+
+      <section class="view" id="view-backup" data-title="Backup & setup">
+        <div class="page-heading"><div><div class="eyebrow green-text">SETUP</div><h1>Your data stays <em>with you.</em></h1><p>WOODYZ stores records in this browser’s local storage; it has no server or cross-device sync. Export a backup before changing browsers or devices.</p></div><span class="local-stamp">BROWSER STORAGE</span></div>
+        <div class="backup-grid"><div class="panel backup-card primary-backup"><div class="backup-icon">↕</div><div><div class="eyebrow">BACKUP / MOVE</div><h3>Export your workspace</h3><p>Download a JSON copy of listings, product and competitor captures, rules, daily observations and experiments. Keep a dated backup before changing browsers or devices.</p><button class="button button-primary" id="exportButton">Download JSON backup</button></div></div><div class="panel backup-card"><div class="backup-icon">↑</div><div><div class="eyebrow">RESTORE</div><h3>Import a workspace</h3><p>Bring a previous JSON backup into this browser. Import replaces the current local workspace.</p><label class="button button-outline file-button">Choose JSON file<input type="file" id="backupImportInput" accept="application/json" hidden /></label></div></div></div>
+        <div class="setup-columns"><div class="panel"><div class="eyebrow">WHAT THIS APP DOES</div><h3>Good for the first 30 SKUs</h3><p>Listing drafts, return-prevention checks, editable contribution estimates, manual report notes and a weekly improvement habit.</p><div class="setup-check"><span>✓</span> No login or recurring subscription</div><div class="setup-check"><span>✓</span> Works without marketplace API access</div><div class="setup-check"><span>✓</span> Evidence and confidence stay visible</div></div><div class="panel"><div class="eyebrow">WHAT IT DOES NOT DO</div><h3>Keep the account safe</h3><p>No password collection, no CAPTCHA bypass, no background scraping, no auto-publishing and no claim that a keyword estimate is real search volume.</p><div class="setup-warning"><span>!</span><div><strong>Chrome helper, later</strong><p>A future extension can assist with user-triggered copy/fill, but the user must remain in control and marketplace rules still apply.</p></div></div></div></div>
+        <div class="danger-zone panel"><div><div class="eyebrow">LOCAL RESET</div><h3>Start over with a clean workspace</h3><p>This only clears this browser’s WOODYZ data. Export first if you may want it later.</p></div><button class="button button-danger" id="resetAllButton">Reset local data</button></div>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+  <script src="database.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

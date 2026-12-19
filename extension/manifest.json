@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "WOODYZ Listing Capture",
+  "version": "1.0.0",
+  "description": "User-triggered product and competitor capture for WOODYZ Listing Lab.",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "WOODYZ Listing Capture",
+    "default_popup": "popup.html"
+  }
+}
