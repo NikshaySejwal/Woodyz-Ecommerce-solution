@@ -8,4 +8,6 @@
 6. Open an Amazon or Flipkart product page, click the extension, and choose **Collect product** or **Save as competitor reference**.
 7. If the app is hosted elsewhere, change the WOODYZ app URL in the popup before capturing.
 
-The extension only runs when you click a button. It reads the active page and sends a capture to the WOODYZ app through a URL hash.
+After changing extension files, return to `chrome://extensions` and click **Reload** on WOODYZ.
+
+Open an Amazon.in or Flipkart page, open the extension, select that marketplace tab, and choose a capture action. The popup displays and saves the captured fields locally in the extension. Select **Open captured data in WOODYZ** only after reviewing the preview; the app then imports the capture into this browser's local workspace. If capture fails, the popup shows the reason.
