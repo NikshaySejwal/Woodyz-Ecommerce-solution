@@ -318,3 +318,64 @@ test('autoCategorizeCapture scores SKU overlap and honors remembered corrections
   assert.equal(remembered.status, 'auto_matched');
   assert.equal(remembered.confidence, 98);
 });
+
+test('compareWithCompetitors reports spec gaps, keyword gaps, review objections and isolates SKUs', () => {
+  const product = {
+    productId: 'jharokha-1',
+    brand: 'Woodyz',
+    name: 'Wooden Jharokha Wall Mirror',
+    title: 'Woodyz Wooden Jharokha Mirror',
+    bullets: 'Handcrafted mirror.'
+  };
+  const sources = [
+    {
+      productId: 'jharokha-1',
+      brand: 'Sehaz Artworks',
+      title: 'Sehaz Artworks Pichwai Jharokha Wall Hanging Set of 2',
+      price: '₹649',
+      rating: '4.2',
+      reviewCount: '346',
+      material: 'Engineered Wood',
+      dimensions: '39.3L x 29.5W cm',
+      components: '2',
+      bullets: ['Traditional Rajasthani Jharokha wall decor for living room'],
+      reviews: [{ rating: 3, text: 'The image pasted is not smooth and paint might chip out.' }]
+    },
+    {
+      productId: 'other-sku',
+      brand: 'OfficeRival',
+      title: 'OfficeRival Desk Organizer Caddy'
+    }
+  ];
+
+  const cmp = logic.compareWithCompetitors(product, sources);
+  assert.equal(cmp.competitors.length, 1);
+  assert.equal(cmp.specCoverage.withDimensions, 1);
+  assert.equal(cmp.specCoverage.withComponents, 1);
+  assert.ok(cmp.keywordGaps.some(item => item.phrase.includes('pichwai') || item.phrase.includes('wall hanging')));
+  assert.equal(cmp.keywordGaps.some(item => item.phrase.includes('caddy')), false);
+  assert.equal(cmp.keywordGaps.some(item => item.phrase.includes('sehaz')), false);
+  assert.ok(cmp.reviewObjections.length >= 1);
+  assert.ok(cmp.recommendations.length >= 3);
+});
+
+test('generateListingDraft filters review noise words and hyphenated title duplicates', () => {
+  const draft = logic.generateListingDraft({
+    productId: 'sku-clean',
+    brand: 'WOODYZ',
+    productType: 'Shape Sorting Board',
+    useCase: 'Montessori-style play',
+    material: 'Pine wood',
+    title: 'WOODYZ Shape Sorting Board'
+  }, [
+    {
+      productId: 'sku-clean',
+      brand: 'RivalCo',
+      title: 'Chat history RivalCo Montessori Wooden Puzzle Toy',
+      bullets: ['Verified Purchase Helpful Report colour reviewed']
+    }
+  ]);
+
+  assert.equal(/\b(chat|history|helpful|report|verified|purchase|colour|reviewed)\b/i.test(draft.title.text), false);
+  assert.equal((draft.title.text.match(/montessori/gi) || []).length, 1);
+});

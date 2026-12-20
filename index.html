@@ -144,6 +144,23 @@
             <div class="panel evidence-panel"><div class="eyebrow">WHY THIS MATTERS</div><h3>Clarity is a conversion feature.</h3><p>Most avoidable returns start with a mismatch between what the buyer imagined and what arrived. Dimensions, pieces, finish and age fit are not footnotes.</p><button class="text-button" data-view="library">See return-prevention rules →</button></div>
           </aside>
         </div>
+        <section class="panel compare-panel" id="comparePanel" aria-label="My Product vs Linked Competitors">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow green-text">HEAD-TO-HEAD COMPARISON</div>
+              <h3>My Product vs. Linked Competitors</h3>
+              <p class="source-label" id="compareSummaryText">No competitors linked to this SKU yet.</p>
+            </div>
+            <div class="heading-actions">
+              <button class="button button-outline" data-view="research" type="button">+ Link competitors</button>
+              <button class="button button-dark" id="refreshCompareButton" type="button">Compare now</button>
+            </div>
+          </div>
+          <div id="compareRecommendations" class="why-strip hidden"></div>
+          <div id="compareTableWrap" class="table-wrap">
+            <div class="empty-research">Link 1 or more competitor captures to this SKU from <b>Product Research</b>, then click <b>Compare now</b>.</div>
+          </div>
+        </section>
         <section class="panel review-panel" id="reviewPanel" aria-label="Current vs Suggested Listing Review">
           <div class="panel-header">
             <div>
@@ -185,6 +202,7 @@
                 <div class="sync-bar-actions">
                   <button class="button button-outline" id="checkLocalServerButton" type="button">Check server</button>
                   <button class="button button-dark" id="pullServerCapturesButton" type="button">Pull &amp; categorize</button>
+                  <button class="button button-primary" id="openCompareFromResearch" type="button">Compare with My Product →</button>
                 </div>
               </div>
               <p class="source-label">Run <code>node server.js</code> locally to capture unlimited batches to disk (<code>data/woodyz-local-db.json</code>). Works from both <code>localhost:4173</code> and GitHub Pages.</p>

@@ -149,7 +149,12 @@
     'nice', 'very', 'really', 'about', 'after', 'before', 'while', 'when', 'where',
     'what', 'which', 'who', 'whom', 'than', 'then', 'there', 'here', 'both', 'each',
     'well', 'like', 'look', 'looks', 'much', 'many', 'may', 'might', 'too', 'own',
-    'same', 'other', 'does', 'did', 'done', 'way', 'make', 'makes', 'give', 'gives'
+    'same', 'other', 'does', 'did', 'done', 'way', 'make', 'makes', 'give', 'gives',
+    'chat', 'history', 'helpful', 'report', 'verified', 'purchase', 'reviewed', 'review',
+    'reviews', 'customer', 'amazon', 'stars', 'star', 'colour', 'color', 'person',
+    'found', 'decorate', 'decorating', 'room', 'shud', 'bahut', 'ready', 'works', 'needed',
+    'visible', 'search', 'results', 'january', 'february', 'march', 'april', 'june',
+    'july', 'august', 'september', 'october', 'november', 'december'
   ]);
 
   const BANNED_PROMO_RULES = [
@@ -505,7 +510,9 @@
       useCase
     ].filter(Boolean);
     const baseBuilt = dedupeTitleParts(baseParts, titleMaxChars);
-    const titleStems = new Set(tokenizeWords(baseBuilt.text).map(stemToken));
+    const titleStems = new Set(
+      tokenizeWords(baseBuilt.text).flatMap(tok => [stemToken(tok), ...tok.split('-').map(stemToken)]).filter(Boolean)
+    );
     const addedObservedTerms = [];
     const keywordCandidates = analysis.missingFromTitle.filter(term =>
       term.inCatalog && !NEGATIVE_CUE_REGEX.test(term.phrase)
@@ -519,14 +526,19 @@
     for (const term of candidateObserved) {
       if (addedObservedTerms.length >= 3) break;
       const newTokens = term.phrase.split(/\s+/).filter(tok =>
-        !STOP_WORDS.has(tok.toLowerCase()) && !titleStems.has(stemToken(tok))
+        !STOP_WORDS.has(tok.toLowerCase())
+        && !titleStems.has(stemToken(tok))
+        && !tok.split('-').some(part => part.length >= 4 && titleStems.has(stemToken(part)))
       );
       if (!newTokens.length) continue;
       const addition = newTokens.join(' ');
       const next = titleText ? `${titleText} ${addition}` : addition;
       if (next.length > titleMaxChars) continue;
       titleText = next;
-      newTokens.forEach(tok => titleStems.add(stemToken(tok)));
+      newTokens.forEach(tok => {
+        titleStems.add(stemToken(tok));
+        tok.split('-').forEach(part => { if (part) titleStems.add(stemToken(part)); });
+      });
       addedObservedTerms.push(newTokens.join(' '));
     }
 
@@ -851,6 +863,97 @@
     };
   }
 
+  function compareWithCompetitors(product = {}, sources = []) {
+    const scoped = filterLinkedSources(sources, product.productId);
+    const analysis = analyzeCompetitorCopy(product, scoped);
+    const myBullets = String(product.bullets || '').split('\n').map(line => line.trim()).filter(Boolean);
+    const myProduct = {
+      name: String(product.name || product.productType || '').trim(),
+      brand: String(product.brand || '').trim(),
+      title: String(product.title || '').trim(),
+      titleLength: String(product.title || '').trim().length,
+      material: String(product.material || '').trim(),
+      dimensions: String(product.dimensions || '').trim(),
+      components: String(product.components || '').trim(),
+      bulletCount: myBullets.length
+    };
+    const competitors = scoped.map(source => {
+      const fields = extractSourceFields(source);
+      const topObjection = (() => {
+        const revText = fields.reviews.map(r => r.text).join('\n');
+        for (const pattern of OBJECTION_PATTERNS) {
+          if (revText && pattern.regex.test(revText) && NEGATIVE_CUE_REGEX.test(revText)) return pattern.label;
+        }
+        return '';
+      })();
+      return {
+        title: String(source.title || '').trim(),
+        brand: String(source.brand || '').trim(),
+        price: String(source.price || '').trim(),
+        rating: String(source.rating || '').trim(),
+        reviewCount: String(source.reviewCount || '').trim(),
+        material: String(source.material || '').trim(),
+        dimensions: String(source.dimensions || '').trim(),
+        components: String(source.components || '').trim(),
+        bulletCount: fields.bullets.length,
+        reviewSampleCount: fields.reviews.length,
+        topObjection,
+        sourceUrl: String(source.sourceUrl || '').trim()
+      };
+    });
+
+    const totalComp = competitors.length;
+    const withDimensions = competitors.filter(c => c.dimensions).length;
+    const withComponents = competitors.filter(c => c.components).length;
+    const withMaterial = competitors.filter(c => c.material).length;
+    const avgTitleLen = totalComp
+      ? Math.round(competitors.reduce((sum, c) => sum + c.title.length, 0) / totalComp)
+      : 0;
+
+    const keywordGaps = analysis.missingFromTitle
+      .filter(term => term.inCatalog && !NEGATIVE_CUE_REGEX.test(term.phrase))
+      .slice(0, 10)
+      .map(term => ({ phrase: term.phrase, count: term.count, sourceCount: term.sourceCount }));
+
+    const recommendations = [];
+    if (!totalComp) {
+      recommendations.push('Link at least 1–5 similar competitor listings to unlock side-by-side comparison and Observed keyword gaps.');
+    } else {
+      if (!myProduct.dimensions && withDimensions > 0) {
+        recommendations.push(`Add exact dimensions: ${withDimensions}/${totalComp} linked competitor${totalComp === 1 ? '' : 's'} show dimensions.`);
+      }
+      if (!myProduct.components && withComponents > 0) {
+        recommendations.push(`Add exact piece/box count: ${withComponents}/${totalComp} linked competitor${totalComp === 1 ? '' : 's'} specify included components.`);
+      }
+      if (!myProduct.material && withMaterial > 0) {
+        recommendations.push(`Add verified material: ${withMaterial}/${totalComp} linked competitor${totalComp === 1 ? '' : 's'} state material.`);
+      }
+      if (myProduct.bulletCount < 5) {
+        recommendations.push(`Expand bullets to 5 Feature: benefit lines (currently ${myProduct.bulletCount}).`);
+      }
+      if (keywordGaps.length) {
+        recommendations.push(`Add relevant missing Observed terms: ${keywordGaps.slice(0, 4).map(k => k.phrase).join(', ')}.`);
+      }
+      if (analysis.reviewObjections.length) {
+        recommendations.push(`Address top competitor complaint (${analysis.reviewObjections[0].label}) with verified facts before publishing.`);
+      }
+      if (myProduct.titleLength < 60 && avgTitleLen >= 80) {
+        recommendations.push(`Title is short (${myProduct.titleLength} chars vs ${avgTitleLen} competitor avg). Add verified Product Type + Feature + Material/Size.`);
+      }
+    }
+
+    return {
+      myProduct,
+      competitors,
+      specCoverage: { totalComp, withDimensions, withComponents, withMaterial, avgTitleLen },
+      keywordGaps,
+      brandsStripped: analysis.brandsStripped,
+      bannedStripped: analysis.bannedStripped,
+      reviewObjections: analysis.reviewObjections.slice(0, 5),
+      recommendations
+    };
+  }
+
   window.WOODYZ_LOGIC = {
     calculateEconomics,
     validationForListing,
@@ -859,6 +962,7 @@
     extractCompetitorBrands,
     analyzeCompetitorCopy,
     generateListingDraft,
+    compareWithCompetitors,
     suggestMarketplaceQueries,
     inferCaptureCategory,
     autoCategorizeCapture

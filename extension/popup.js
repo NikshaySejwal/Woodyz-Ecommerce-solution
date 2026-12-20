@@ -177,17 +177,18 @@ async function scrapeCurrentTab(mode) {
       }
       const product = structuredProducts[0] || {};
       const body = document.body?.innerText || '';
-      const title = clean(document.querySelector('#productTitle,[data-testid="product-title"],span.B_NuCI,span.VU-ZEz,h1')?.innerText)
-        || meta('og:title')
-        || meta('twitter:title')
-        || document.title;
-      const bullets = [...document.querySelectorAll('#feature-bullets li,[data-testid="bullet-point"],.specification-list li')]
+      const title = clean(document.querySelector('#productTitle,#title,[data-testid="product-title"],span.B_NuCI,span.VU-ZEz,#centerCol h1,main h1')?.innerText)
+        || clean(meta('og:title'))
+        || clean(meta('twitter:title'))
+        || clean(document.title.replace(/\s*[:|-]\s*Amazon\.in.*$/i, ''));
+      const bullets = [...document.querySelectorAll('#feature-bullets ul li span.a-list-item,#feature-bullets li,[data-testid="bullet-point"],.specification-list li')]
         .map(item => clean(item.innerText))
-        .filter(Boolean)
+        .filter(line => line && line.length > 8 && !/^make sure this fits/i.test(line))
         .slice(0, 12);
-      const description = text('#productDescription,#featurebullets_feature_div,[data-testid="product-description"],.description')
-        || meta('description')
-        || meta('og:description');
+      const rawDescription = clean(text('#productDescription,[data-testid="product-description"],.description'))
+        || clean(meta('description'))
+        || clean(meta('og:description'));
+      const description = /icici bank credit card|apply now!\s*\*?t&c/i.test(rawDescription) ? '' : rawDescription;
       const specifications = {};
       const specRows = [
         ...document.querySelectorAll('#productDetails_techSpec_section_1 tr,#productDetails_detailBullets_sections1 tr,#prodDetails tr,._1UhVsV tr,._3k-BhJ tr,[class*="specification"] tr,[class*="Specification"] tr,[data-testid*="specification"] tr,[data-testid*="product-specification"] tr'),
@@ -236,7 +237,8 @@ async function scrapeCurrentTab(mode) {
       const discount = text('.savingsPercentage,[data-testid="discount"]');
       const availabilityValue = offers.availability || text('#availability span,[data-testid="availability"],.stock-status');
       const availability = clean(availabilityValue).split('/').pop();
-      const seller = clean(offers.seller?.name || text('#sellerProfileTriggerId,[data-testid="seller-name"],#sellerName'));
+      const sellerCandidate = clean(offers.seller?.name || text('#sellerProfileTriggerId,[data-testid="seller-name"],#sellerName,#merchantInfoFeature_feature_div .offer-display-feature-text-message'));
+      const seller = /learn more about the seller/i.test(sellerCandidate) ? '' : sellerCandidate;
       const rating = text('#acrPopover,[data-testid="rating"],.rating,[itemprop="ratingValue"]')
         || document.querySelector('meta[itemprop="ratingValue"]')?.content
         || '';
@@ -244,15 +246,16 @@ async function scrapeCurrentTab(mode) {
         ...document.querySelectorAll('#cm-cr-dp-review-list [data-hook="review"],[data-hook="review"],div.t-ZTKy,div.ZmyHeo,div._6K-7Co')
       ];
       const reviews = reviewNodes.slice(0, 15).map(node => {
-        const bodyText = clean(
-          node.querySelector('[data-hook="review-body"],.review-text-content,.ZmyHeo,.t-ZTKy')?.innerText
-          || node.innerText
-        );
+        const bodyEl = node.querySelector('[data-hook="review-body"] span,[data-hook="review-body"],.review-text-content span,.review-text-content,.ZmyHeo,.t-ZTKy');
+        const bodyText = clean(bodyEl?.innerText || '')
+          .replace(/\b(read more|helpful|report|verified purchase)\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
         const ratingText = clean(
           node.querySelector('[data-hook="review-star-rating"],[data-hook="cmps-review-star-rating"],.XQDdHH,._3LWZlK')?.innerText
         );
         const ratingMatch = ratingText.match(/(\d+(?:\.\d+)?)/);
-        return bodyText ? { text: bodyText.slice(0, 800), rating: ratingMatch ? Number(ratingMatch[1]) : 0 } : null;
+        return bodyText && bodyText.length >= 6 ? { text: bodyText.slice(0, 600), rating: ratingMatch ? Number(ratingMatch[1]) : 0 } : null;
       }).filter(Boolean);
       const reviewText = reviews.map(item => item.text).join('\n').slice(0, 6000);
       const pageUrl = new URL(location.href);
@@ -522,12 +525,21 @@ async function scrapeAutoScrollResults() {
           for (const anchor of anchors) {
             const url = anchor.href;
             const card = anchor.closest('[data-asin],[data-id],.s-result-item,._1AtVbE,._75nlfW,.cPHDOP') || anchor.parentElement;
-            const title = clean(
-              card?.querySelector('h2 a span,h2,.KzDlHZ,.wjcEIp,.IRpwTa,.syl9yP')?.innerText
+            const titleEl = card?.querySelector('h2 a span,h2 span,.KzDlHZ,.wjcEIp,.IRpwTa')
+              || anchor.querySelector('span,img[alt]');
+            let title = clean(
+              titleEl?.innerText
+              || titleEl?.getAttribute?.('alt')
               || anchor.getAttribute('aria-label')
               || anchor.innerText
             );
-            if (!title || title.length < 4 || !url) continue;
+            // Collapse duplicated "Full Title Full Title…" strings from storefront cards
+            if (title.length > 40) {
+              const probe = title.slice(0, 28);
+              const dupIdx = title.indexOf(probe, 28);
+              if (dupIdx > 0) title = title.slice(0, dupIdx).trim();
+            }
+            if (!title || title.length < 4 || /^visible search results$/i.test(title) || !url) continue;
             const price = clean(card?.querySelector('.a-price:not(.a-text-price) .a-offscreen,.Nx9bqj,._30jeq3')?.innerText || '');
             const rating = clean(card?.querySelector('.a-icon-alt,.XQDdHH,._3LWZlK')?.innerText || '');
             const brand = clean(card?.querySelector('.a-size-base-plus.a-color-base,.syl9yP,h2 .a-size-base')?.innerText || '');

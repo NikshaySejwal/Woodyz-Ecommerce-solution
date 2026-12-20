@@ -433,6 +433,7 @@ function renderListing() {
   document.getElementById('checklistItems').innerHTML = result.checks.map(item => `<div class="check-item ${item.status}"><span class="check-icon">${item.status === 'pass' ? '✓' : item.status === 'partial' ? '•' : '!'}</span><div><strong>${item.name}</strong><p>${escapeHtml(item.detail)}</p></div></div>`).join('');
   document.getElementById('checklistCount').textContent = `${result.passCount} / ${result.checks.length} verified`;
   document.getElementById('listingOutputText').textContent = `${p.title}\n\n${p.bullets}\n\n${p.description}\n\nBackend terms: ${p.backend}`;
+  renderComparisonPanel();
   const health = document.getElementById('overviewHealth'); if (health) health.innerHTML = hasListing ? `${score}<span>/100</span>` : '—'; document.getElementById('overviewProgress').style.width = `${score}%`; document.getElementById('overviewCompleteness').textContent = hasListing ? `${score}%` : '—'; document.getElementById('listingNavCount').textContent = result.checks.filter(item => item.status === 'warn').length;
 }
 
@@ -885,7 +886,8 @@ function renderServerInbox() {
         <small>${escapeHtml(meta)}${capture.reviews?.length ? ` · ${capture.reviews.length} reviews` : ''}</small>
       </div>
       <div class="sync-inbox-actions">
-        <button class="button button-outline" type="button" data-server-link="${escapeHtml(capture.key)}" data-target-product="${escapeHtml(match.matchedProductId || activeProductId || '')}">Link as competitor</button>
+        <button class="button button-outline" type="button" data-server-set-mine="${escapeHtml(capture.key)}">Set as My Product</button>
+        <button class="button button-primary" type="button" data-server-link="${escapeHtml(capture.key)}" data-target-product="${escapeHtml(match.matchedProductId || activeProductId || '')}">Link as competitor</button>
         <button class="button button-outline" type="button" data-server-new-sku="${escapeHtml(capture.key)}">New SKU</button>
         <button class="text-button" type="button" data-server-dismiss="${escapeHtml(capture.key)}">Dismiss</button>
       </div>
@@ -908,15 +910,21 @@ async function pullFromLocalServer() {
 }
 async function handleServerInboxAction(event) {
   if (!serverDbCache) return;
+  const setMineBtn = event.target.closest('[data-server-set-mine]');
   const linkBtn = event.target.closest('[data-server-link]');
   const newSkuBtn = event.target.closest('[data-server-new-sku]');
   const dismissBtn = event.target.closest('[data-server-dismiss]');
-  const key = linkBtn?.dataset.serverLink || newSkuBtn?.dataset.serverNewSku || dismissBtn?.dataset.serverDismiss;
+  const key = setMineBtn?.dataset.serverSetMine || linkBtn?.dataset.serverLink || newSkuBtn?.dataset.serverNewSku || dismissBtn?.dataset.serverDismiss;
   if (!key) return;
   const capture = serverDbCache.captures.find(item => item.key === key);
   if (!capture) return;
 
   try {
+    if (setMineBtn) {
+      useProductCapture(capture);
+      showToast('Set as My Product on the active SKU. Now link competitors to compare.');
+      return;
+    }
     if (linkBtn) {
       const targetId = linkBtn.dataset.targetProduct || activeProductId;
       if (targetId && targetId !== activeProductId) {
@@ -1003,6 +1011,57 @@ function evidenceTagClass(tag) {
   if (tag === 'Observed') return 'tag-observed';
   if (tag === 'AI recommendation') return 'tag-ai';
   return 'tag-amber';
+}
+function renderComparisonPanel() {
+  const summaryEl = document.getElementById('compareSummaryText');
+  const recEl = document.getElementById('compareRecommendations');
+  const wrapEl = document.getElementById('compareTableWrap');
+  if (!summaryEl || !recEl || !wrapEl) return;
+  const productForCompare = { ...state.product, productId: activeProductId || state.product.productId || '' };
+  const cmp = window.WOODYZ_LOGIC.compareWithCompetitors(productForCompare, scopedSourcesForActiveProduct());
+  const total = cmp.competitors.length;
+  summaryEl.textContent = total
+    ? `Active SKU (${cmp.myProduct.name || 'Untitled'}) vs. ${total} linked competitor${total === 1 ? '' : 's'} — unlimited allowed (recommended 3–5 close matches).`
+    : 'No competitors linked to this SKU yet. Link 1–5 similar listings from Product Research to compare.';
+  if (!total) {
+    recEl.classList.add('hidden');
+    recEl.innerHTML = '';
+    wrapEl.innerHTML = '<div class="empty-research">Link 1 or more competitor captures to this SKU from <b>Product Research</b>, then click <b>Compare now</b>.</div>';
+    return;
+  }
+  recEl.classList.remove('hidden');
+  recEl.innerHTML = [
+    ['Spec gaps', `${cmp.specCoverage.withDimensions}/${total} show dimensions · ${cmp.specCoverage.withComponents}/${total} show piece count`],
+    ['Top missing Observed terms', cmp.keywordGaps.length ? cmp.keywordGaps.slice(0, 5).map(k => `${k.phrase} (${k.count})`).join(', ') : 'None found'],
+    ['Recommended changes', cmp.recommendations.slice(0, 3).join(' · ') || 'Draft looks aligned']
+  ].map(([label, value]) => `<div class="why-chip"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+
+  const myRow = `<tr class="compare-mine">
+    <td><span class="tag tag-green">MY PRODUCT</span><strong class="compare-title">${escapeHtml(cmp.myProduct.title || cmp.myProduct.name || 'Add your title')}</strong><small>${escapeHtml(cmp.myProduct.brand || '—')} · ${cmp.myProduct.titleLength} chars</small></td>
+    <td>—</td>
+    <td>—</td>
+    <td>${escapeHtml(cmp.myProduct.material || 'Missing')}</td>
+    <td>${escapeHtml(cmp.myProduct.dimensions || 'Missing')}</td>
+    <td>${escapeHtml(cmp.myProduct.components || 'Missing')}</td>
+    <td>${cmp.myProduct.bulletCount}</td>
+    <td>—</td>
+    <td>—</td>
+  </tr>`;
+  const compRows = cmp.competitors.map((comp, idx) => `<tr>
+    <td><span class="tag tag-observed">COMPETITOR ${idx + 1}</span><strong class="compare-title">${escapeHtml(comp.title || 'Untitled')}</strong><small>${escapeHtml(comp.brand || 'Brand N/A')} · ${comp.title.length} chars${comp.sourceUrl ? ` · <a href="${escapeHtml(comp.sourceUrl)}" target="_blank" rel="noopener">Open ↗</a>` : ''}</small></td>
+    <td>${escapeHtml(comp.price || '—')}</td>
+    <td>${escapeHtml([comp.rating, comp.reviewCount].filter(Boolean).join(' · ') || '—')}</td>
+    <td>${escapeHtml(comp.material || '—')}</td>
+    <td>${escapeHtml(comp.dimensions || '—')}</td>
+    <td>${escapeHtml(comp.components || '—')}</td>
+    <td>${comp.bulletCount}</td>
+    <td>${escapeHtml(comp.topObjection || '—')}</td>
+    <td><button class="text-button danger-text" type="button" data-unlink-comp="${idx}">Unlink</button></td>
+  </tr>`).join('');
+  wrapEl.innerHTML = `<table class="data-table compare-table">
+    <thead><tr><th>Listing</th><th>Price</th><th>Rating</th><th>Material</th><th>Dimensions</th><th>Components</th><th>Bullets</th><th>Top Complaint</th><th></th></tr></thead>
+    <tbody>${myRow}${compRows}</tbody>
+  </table>`;
 }
 function renderSuggestionsPanel() {
   const strip = document.getElementById('whySuggestionsStrip');
@@ -1281,6 +1340,26 @@ function bindEvents() {
   });
   document.getElementById('checkLocalServerButton')?.addEventListener('click', () => checkLocalServer(false));
   document.getElementById('pullServerCapturesButton')?.addEventListener('click', pullFromLocalServer);
+  document.getElementById('openCompareFromResearch')?.addEventListener('click', () => {
+    navigate('listing');
+    renderComparisonPanel();
+    generateSuggestions(false);
+    document.getElementById('comparePanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.getElementById('refreshCompareButton')?.addEventListener('click', () => {
+    renderComparisonPanel();
+    generateSuggestions(false);
+    showToast('Comparison refreshed against linked competitors.');
+  });
+  document.getElementById('compareTableWrap')?.addEventListener('click', event => {
+    const btn = event.target.closest('[data-unlink-comp]');
+    if (!btn) return;
+    state.research.sources.splice(Number(btn.dataset.unlinkComp), 1);
+    saveState();
+    renderResearch();
+    renderComparisonPanel();
+    if (currentSuggestions) generateSuggestions(false);
+  });
   document.getElementById('serverInboxList')?.addEventListener('click', handleServerInboxAction);
   document.getElementById('backupImportInput').addEventListener('change', () => {
     pendingRestore = null;

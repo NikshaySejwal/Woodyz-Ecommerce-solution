@@ -89,7 +89,7 @@ function pageFixture(url) {
   };
   const title = { innerText: 'Wooden Shape Sorting Board' };
   const values = new Map([
-    ['#productTitle,[data-testid="product-title"],span.B_NuCI,span.VU-ZEz,h1', title],
+    ['#productTitle,#title,[data-testid="product-title"],span.B_NuCI,span.VU-ZEz,#centerCol h1,main h1', title],
     ['#bylineInfo,[data-testid="brand"],.brand,[itemprop="brand"],._2WkVRV', { innerText: 'Visit the Woodco Store' }],
     ['#landingImage,[data-testid="product-image"] img,[data-testid="productImage"] img,._396cs4 img', {
       currentSrc: 'https://images.example.test/product.jpg',
@@ -100,7 +100,13 @@ function pageFixture(url) {
     ['.a-price.a-text-price .a-offscreen,#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen,[data-testid="mrp"]', { innerText: '₹1,599.00' }],
     ['.savingsPercentage,[data-testid="discount"]', { innerText: '19% off' }],
     ['#acrPopover,[data-testid="rating"],.rating,[itemprop="ratingValue"]', { innerText: '4.5 out of 5 stars' }],
-    ['#acrCustomerReviewText,[data-testid="review-count"],.review-count', { innerText: '120 ratings' }]
+    ['#acrCustomerReviewText,[data-testid="review-count"],.review-count', { innerText: '120 ratings' }],
+    ['#productDescription,[data-testid="product-description"],.description', {
+      innerText: 'Get 3% back* with Amazon Pay ICICI Bank credit card . Apply now! *T&C apply.'
+    }],
+    ['#sellerProfileTriggerId,[data-testid="seller-name"],#sellerName,#merchantInfoFeature_feature_div .offer-display-feature-text-message', {
+      innerText: 'Learn more about the seller'
+    }]
   ]);
   return {
     title: 'Amazon product page',
@@ -129,6 +135,7 @@ test('extracts product identifier, facts and missing-field markers from page dat
   assert.equal(capture.mrpAmount, 1599);
   assert.equal(capture.availability, 'InStock');
   assert.equal(capture.seller, 'Woodco Store');
+  assert.equal(capture.description, '');
   assert.equal(capture.material, 'Pine wood');
   assert.ok(capture.missingFields.includes('review count') === false);
   assert.ok(capture.missingFields.includes('dimensions') === false);
