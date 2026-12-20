@@ -148,13 +148,13 @@ test('validates price formats, local app URLs and malformed capture payloads', a
   const context = await createPopup({ id: 1, active: true, url, title: 'Product' }, pageFixture(url));
   assert.equal(vm.runInContext('parsePrice("₹1,299.50")', context), 1299.5);
   assert.equal(vm.runInContext('parsePrice("₹1,299 - ₹1,599")', context), null);
-  assert.equal(vm.runInContext('parseLocalAppUrl("http://localhost:5000/index.html").port', context), '5000');
+  assert.equal(vm.runInContext('parseLocalAppUrl("https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/").port', context), undefined);
   assert.throws(() => vm.runInContext('parseLocalAppUrl("https://example.com")', context), /For privacy/i);
   assert.throws(() => vm.runInContext('validateCapture({captureKind:"product",marketplace:"Amazon India"})', context));
 });
 
 test('local app connection check distinguishes unavailable and invalid responses', async () => {
-  const url = 'http://localhost:4173/index.html';
+  const url = 'https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/';
   const unavailable = await createPopup(
     { id: 1, active: true, url: 'https://www.amazon.in/dp/B012345678', title: 'Product' },
     pageFixture('https://www.amazon.in/dp/B012345678'),
