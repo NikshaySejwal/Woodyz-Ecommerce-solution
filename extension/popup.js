@@ -1,4 +1,5 @@
-const DEFAULT_APP_URL = 'http://localhost:4173/index.html';
+const DEFAULT_APP_URL = 'https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/';
+const LEGACY_DEFAULT_APP_URL = 'http://localhost:4173/index.html';
 const $ = id => document.getElementById(id);
 let lastCapture = null;
 let hasStoredCapture = false;
@@ -36,17 +37,20 @@ function isProductUrl(value) {
   return false;
 }
 
-function parseLocalAppUrl(value) {
+function parseAppUrl(value) {
   let url;
   try {
     url = new URL(value);
   } catch {
-    throw new Error('Enter a valid local WOODYZ URL.');
+    throw new Error('Enter a valid WOODYZ URL.');
   }
-  if (!['http:', 'https:'].includes(url.protocol)
-    || !['localhost', '127.0.0.1'].includes(url.hostname.toLowerCase())
-    || url.username || url.password) {
-    throw new Error('For privacy, WOODYZ must run on this device at localhost or 127.0.0.1.');
+  const isLocal = ['localhost', '127.0.0.1'].includes(url.hostname.toLowerCase())
+    && ['http:', 'https:'].includes(url.protocol);
+  const isWoodyzPages = url.protocol === 'https:'
+    && url.hostname.toLowerCase() === 'nikshaysejwal.github.io'
+    && /^\/Woodyz-Ecommerce-solution(?:\/index\.html)?\/?$/i.test(url.pathname);
+  if ((!isLocal && !isWoodyzPages) || url.username || url.password) {
+    throw new Error('Use the WOODYZ GitHub Pages URL or a local localhost/127.0.0.1 URL.');
   }
   return url;
 }
@@ -398,7 +402,7 @@ function encodeCapture(value) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function verifyLocalApp(url) {
+async function verifyAppUrl(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4000);
   try {
@@ -409,7 +413,7 @@ async function verifyLocalApp(url) {
       redirect: 'error'
     });
     if (!response.ok) {
-      throw new Error(`WOODYZ returned HTTP ${response.status}. Check the app URL and path.`);
+      throw new Error(`WOODYZ returned HTTP ${response.status}. Check the app URL and availability.`);
     }
     const page = await response.text();
     if (!page.includes('id="view-listing"') || !page.includes('database.js')) {
@@ -420,9 +424,9 @@ async function verifyLocalApp(url) {
       throw error;
     }
     if (error.name === 'AbortError') {
-      throw new Error('Timed out connecting to WOODYZ. Check that the local app is running.');
+      throw new Error('Timed out connecting to WOODYZ. Check the URL and availability.');
     }
-    throw new Error(`Cannot reach WOODYZ at ${url.origin}. Start the local server and try again.`);
+    throw new Error(`Cannot reach WOODYZ at ${url.origin}. Check your connection or start the local server.`);
   } finally {
     clearTimeout(timeout);
   }
@@ -430,8 +434,8 @@ async function verifyLocalApp(url) {
 
 async function openApp(capture) {
   validateCapture(capture);
-  const url = parseLocalAppUrl($('appUrl').value.trim() || DEFAULT_APP_URL);
-  await verifyLocalApp(url);
+  const url = parseAppUrl($('appUrl').value.trim() || DEFAULT_APP_URL);
+  await verifyAppUrl(url);
   url.hash = `capture=${encodeCapture(capture)}`;
   await chrome.tabs.create({ url: url.toString() });
 }
@@ -478,16 +482,20 @@ async function initialize() {
     });
   });
   const savedUrl = String(saved.appUrl || '').trim();
-  let isPreviousPublicUrl = false;
+  let shouldUseDefault = !savedUrl || savedUrl === LEGACY_DEFAULT_APP_URL;
   try {
     const previousUrl = new URL(savedUrl);
-    isPreviousPublicUrl = previousUrl.hostname === 'nikshaysejwal.github.io'
+    shouldUseDefault ||= previousUrl.hostname === 'nikshaysejwal.github.io'
       && /^\/Woodyz-Ecommerce-solution(?:\/|$)/i.test(previousUrl.pathname);
+    shouldUseDefault ||= previousUrl.protocol === 'http:'
+      && ['localhost', '127.0.0.1'].includes(previousUrl.hostname.toLowerCase())
+      && previousUrl.port === '4173'
+      && ['/', '/index.html'].includes(previousUrl.pathname);
   } catch {}
   try {
-    configuredAppUrl = isPreviousPublicUrl || !savedUrl
+    configuredAppUrl = shouldUseDefault
       ? DEFAULT_APP_URL
-      : parseLocalAppUrl(savedUrl).toString();
+      : parseAppUrl(savedUrl).toString();
   } catch {
     configuredAppUrl = DEFAULT_APP_URL;
   }
@@ -513,12 +521,12 @@ $('refreshTabs').addEventListener('click', () => refreshTabs().catch(error => st
 $('sourceTab').addEventListener('change', updateControls);
 $('appUrl').addEventListener('change', () => {
   try {
-    const url = parseLocalAppUrl($('appUrl').value.trim() || DEFAULT_APP_URL);
+    const url = parseAppUrl($('appUrl').value.trim() || DEFAULT_APP_URL);
     configuredAppUrl = url.toString();
     $('appUrl').value = configuredAppUrl;
     chrome.storage.local.set({ appUrl: configuredAppUrl }, () => {
       if (chrome.runtime.lastError) status('Could not save the WOODYZ app URL.', true);
-      else status('Local WOODYZ app URL saved.');
+      else status('WOODYZ app URL saved.');
     });
   } catch (error) {
     $('appUrl').value = configuredAppUrl;

@@ -20,7 +20,7 @@ function createElement() {
   };
 }
 
-async function createPopup(tab, pageDocument, fetchImpl) {
+async function createPopup(tab, pageDocument, fetchImpl, stored = {}) {
   const elements = new Map();
   const getElementById = id => {
     if (!elements.has(id)) elements.set(id, createElement());
@@ -47,7 +47,7 @@ async function createPopup(tab, pageDocument, fetchImpl) {
       },
       storage: {
         local: {
-          get: (defaults, callback) => callback({ ...defaults }),
+          get: (defaults, callback) => callback({ ...defaults, ...stored }),
           set: (_values, callback) => callback()
         }
       }
@@ -143,17 +143,39 @@ test('rejects product collection from a marketplace search page', async () => {
   );
 });
 
-test('validates price formats, local app URLs and malformed capture payloads', async () => {
+test('validates price formats, allowed app URLs and malformed capture payloads', async () => {
   const url = 'https://www.amazon.in/dp/B012345678';
   const context = await createPopup({ id: 1, active: true, url, title: 'Product' }, pageFixture(url));
   assert.equal(vm.runInContext('parsePrice("₹1,299.50")', context), 1299.5);
   assert.equal(vm.runInContext('parsePrice("₹1,299 - ₹1,599")', context), null);
-  assert.equal(vm.runInContext('parseLocalAppUrl("https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/").port', context), undefined);
-  assert.throws(() => vm.runInContext('parseLocalAppUrl("https://example.com")', context), /For privacy/i);
+  assert.equal(
+    vm.runInContext('parseAppUrl("https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/").port', context),
+    ''
+  );
+  assert.equal(vm.runInContext('parseAppUrl("http://localhost:5000/index.html").port', context), '5000');
+  assert.throws(
+    () => vm.runInContext('parseAppUrl("https://nikshaysejwal.github.io/other/")', context),
+    /Use the WOODYZ GitHub Pages URL/
+  );
+  assert.throws(() => vm.runInContext('parseAppUrl("https://example.com")', context), /Use the WOODYZ GitHub Pages URL/);
   assert.throws(() => vm.runInContext('validateCapture({captureKind:"product",marketplace:"Amazon India"})', context));
 });
 
-test('local app connection check distinguishes unavailable and invalid responses', async () => {
+test('migrates the former localhost default to GitHub Pages', async () => {
+  const url = 'https://www.amazon.in/dp/B012345678';
+  const context = await createPopup(
+    { id: 1, active: true, url, title: 'Product' },
+    pageFixture(url),
+    undefined,
+    { appUrl: 'http://localhost:4173/' }
+  );
+  assert.equal(
+    vm.runInContext('document.getElementById("appUrl").value', context),
+    'https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/'
+  );
+});
+
+test('app connection check distinguishes unavailable and invalid responses', async () => {
   const url = 'https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/';
   const unavailable = await createPopup(
     { id: 1, active: true, url: 'https://www.amazon.in/dp/B012345678', title: 'Product' },
@@ -161,7 +183,7 @@ test('local app connection check distinguishes unavailable and invalid responses
     async () => { throw new TypeError('Failed to fetch'); }
   );
   await assert.rejects(
-    vm.runInContext(`verifyLocalApp(parseLocalAppUrl(${JSON.stringify(url)}))`, unavailable),
+    vm.runInContext(`verifyAppUrl(parseAppUrl(${JSON.stringify(url)}))`, unavailable),
     /Cannot reach WOODYZ/
   );
 
@@ -171,7 +193,7 @@ test('local app connection check distinguishes unavailable and invalid responses
     async () => ({ ok: true, text: async () => '<title>Other local page</title>' })
   );
   await assert.rejects(
-    vm.runInContext(`verifyLocalApp(parseLocalAppUrl(${JSON.stringify(url)}))`, wrongPage),
+    vm.runInContext(`verifyAppUrl(parseAppUrl(${JSON.stringify(url)}))`, wrongPage),
     /not the WOODYZ app/
   );
 });
