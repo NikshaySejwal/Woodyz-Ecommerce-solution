@@ -75,6 +75,9 @@ test('local server syncs batches, dedupes by ASIN, upgrades richer captures, and
     assert.equal(db.captures.length, 1);
     assert.equal(db.captures[0].reviewText, 'Paint chipped off after two days');
 
+    const dbScript = await fetch(`${baseUrl}/database.js`);
+    assert.equal(dbScript.status, 200);
+
     const traversal = await fetch(`${baseUrl}/data/woodyz-local-db.json`);
     assert.equal(traversal.status, 403);
   } finally {

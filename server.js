@@ -258,7 +258,9 @@ function createServer({ staticDir = __dirname, dbPath = path.join(__dirname, 'da
 
     const relativePath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
     const filePath = path.resolve(staticDir, relativePath);
-    if (!filePath.startsWith(path.resolve(staticDir) + path.sep) || relativePath.startsWith('data')) {
+    const resolvedStatic = path.resolve(staticDir);
+    const relativeToStatic = path.relative(resolvedStatic, filePath);
+    if (!filePath.startsWith(resolvedStatic + path.sep) || relativeToStatic === 'data' || relativeToStatic.startsWith(`data${path.sep}`)) {
       res.writeHead(403);
       res.end('Forbidden');
       return;
