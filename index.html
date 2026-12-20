@@ -22,6 +22,7 @@
       <div class="sidebar-label">Workspace</div>
       <nav class="nav-list">
         <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Overview</span></button>
+        <button class="nav-item" data-view="products"><span class="nav-icon">▦</span><span>My Products</span></button>
         <button class="nav-item" data-view="listing"><span class="nav-icon">✎</span><span>Listing Lab</span><span class="nav-count" id="listingNavCount">0</span></button>
         <button class="nav-item" data-view="research"><span class="nav-icon">⌕</span><span>Product Research</span><span class="nav-count warm" id="researchNavCount">0</span></button>
         <button class="nav-item" data-view="library"><span class="nav-icon">▤</span><span>Rule library</span></button>
@@ -44,6 +45,9 @@
           <div class="topbar-date" id="topbarDate"></div>
         </div>
         <div class="top-actions">
+          <label class="product-switcher-label" for="productSwitcher">Active SKU</label>
+          <select id="productSwitcher" aria-label="Select active product"></select>
+          <button class="button button-outline" id="addProductButton" type="button">+ Product</button>
           <button class="button button-quiet" data-view="backup">↓ Backup</button>
           <button class="button button-quiet" data-view="backup">↑ Restore</button>
           <button class="button button-primary" data-view="listing">Improve a listing <span>↗</span></button>
@@ -102,12 +106,29 @@
         </div>
       </section>
 
+      <section class="view" id="view-products" data-title="My Products">
+        <div class="page-heading"><div><div class="eyebrow terracotta">PRODUCT CATALOG</div><h1>One workspace for <em>every SKU.</em></h1><p>Each product keeps its own listing, economics, captures, daily log and experiments.</p></div><button class="button button-primary" id="catalogAddProductButton" type="button">+ Add product</button></div>
+        <div class="library-toolbar product-catalog-toolbar">
+          <div class="search-wrap"><span>⌕</span><input id="productSearch" type="search" placeholder="Search name, SKU or brand" /></div>
+          <label class="catalog-filter">Marketplace
+            <select id="productMarketplaceFilter"><option value="">All marketplaces</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select>
+          </label>
+          <label class="catalog-archived"><input id="showArchivedProducts" type="checkbox" /> Show archived</label>
+        </div>
+        <div class="panel product-catalog-panel">
+          <div class="table-wrap"><table class="data-table product-catalog-table">
+            <thead><tr><th>Product / SKU</th><th>Marketplace</th><th>Listing health</th><th>Competitor captures</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="productCatalogBody"></tbody>
+          </table></div>
+        </div>
+      </section>
+
       <section class="view" id="view-listing" data-title="Listing Lab">
         <div class="page-heading"><div><div class="eyebrow terracotta">01 / LISTING LAB</div><h1>Turn product facts into a <em>clear promise.</em></h1><p>Write from what is true, then let the checks show you where a customer could still misunderstand.</p></div><div class="heading-actions"><button class="button button-outline" id="resetListingButton">Clear listing</button><button class="button button-primary" id="copyListingButton">Copy clean listing ↗</button></div></div>
         <div class="listing-layout">
           <div class="panel editor-panel">
             <div class="panel-header"><div><div class="eyebrow">PRODUCT FACTS</div><h3>What are you actually selling?</h3></div><span class="source-label">You control the source</span></div>
-            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="brandInput" type="text" /></label><label class="field"><span>Category</span><input id="categoryInput" type="text" /></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Size / variant</span><input id="sizeInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>SKU</span><input id="skuInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="brandInput" type="text" /></label><label class="field"><span>Category</span><input id="categoryInput" type="text" /></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Size / variant</span><input id="sizeInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
             <div class="divider"></div>
             <div class="panel-header editor-subhead"><div><div class="eyebrow">LISTING DRAFT</div><h3>Say it so nobody has to guess.</h3></div><span class="character-note" id="titleCount">0 / 200</span></div>
             <label class="field"><span>Title <small>Put the product, use case and differentiator first.</small></span><input id="titleInput" type="text" maxlength="200" /></label>
@@ -157,7 +178,7 @@
 
       <section class="view" id="view-economics" data-title="Economics">
         <div class="page-heading"><div><div class="eyebrow amber-text">03 / ECONOMICS</div><h1>Never buy a sale that <em>loses money.</em></h1><p>A fast, editable estimate of contribution after marketplace costs, ads and returns. Use your current seller rate card for final decisions.</p></div><span class="estimate-chip">ESTIMATE · VERIFY RATE CARD</span></div>
-        <div class="economics-layout"><div class="panel economics-inputs"><div class="panel-header"><div><div class="eyebrow">UNIT ASSUMPTIONS</div><h3>Change the levers</h3></div><span class="source-label">Your inputs</span></div><div class="field-grid two-col"><label class="field"><span>Selling price (₹)</span><input id="priceInput" type="number" min="0" step="1" /></label><label class="field"><span>GST rate (%)</span><input id="gstInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Product cost (₹)</span><input id="costInput" type="number" min="0" step="1" /></label><label class="field"><span>Packaging (₹)</span><input id="packagingInput" type="number" min="0" step="1" /></label><label class="field"><span>Marketplace fee (%)</span><input id="feeRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Fixed fee (₹)</span><input id="fixedFeeInput" type="number" min="0" step="1" /></label><label class="field"><span>Forward shipping (₹)</span><input id="shippingInput" type="number" min="0" step="1" /></label><label class="field"><span>Ad cost / order (₹)</span><input id="adInput" type="number" min="0" step="1" /></label><label class="field"><span>Return rate (%)</span><input id="returnRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Return cost / return (₹)</span><input id="returnCostInput" type="number" min="0" step="1" /></label></div><div class="economics-footnote">GST is treated here as included in the customer price: net sales = price ÷ (1 + GST). Marketplace deductions and GST handling vary by account, category and fulfilment.</div></div><div class="panel economics-result"><div class="eyebrow">CONTRIBUTION VIEW</div><div class="profit-hero"><span>Return-adjusted contribution / order</span><strong id="contributionValue">₹0</strong><b id="contributionBadge" class="tag tag-green">Healthy</b></div><div class="economics-rows" id="economicsRows"></div><div class="price-floor"><div><span class="eyebrow">ESTIMATED PRICE FLOOR</span><strong id="priceFloorValue">₹0</strong></div><p>Below this, the current assumptions do not leave a ₹50 minimum contribution.</p></div><button class="button button-dark full-width" data-view="weekly">Use this in weekly review →</button></div></div>
+        <div class="economics-layout"><div class="panel economics-inputs"><div class="panel-header"><div><div class="eyebrow">UNIT ASSUMPTIONS</div><h3>Change the levers</h3></div><span class="source-label">Your inputs</span></div><div class="field-grid two-col"><label class="field"><span>Selling price (₹)</span><input id="priceInput" type="number" min="0" step="1" /></label><label class="field"><span>GST rate (%)</span><input id="gstInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Product cost (₹)</span><input id="costInput" type="number" min="0" step="1" /></label><label class="field"><span>Packaging (₹)</span><input id="packagingInput" type="number" min="0" step="1" /></label><label class="field"><span>Marketplace fee (%)</span><input id="feeRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Fixed fee (₹)</span><input id="fixedFeeInput" type="number" min="0" step="1" /></label><label class="field"><span>Forward shipping (₹)</span><input id="shippingInput" type="number" min="0" step="1" /></label><label class="field"><span>Ad cost / order (₹)</span><input id="adInput" type="number" min="0" step="1" /></label><label class="field"><span>Return rate (%)</span><input id="returnRateInput" type="number" min="0" step="0.1" /></label><label class="field"><span>Return cost / return (₹)</span><input id="returnCostInput" type="number" min="0" step="1" /></label></div><div class="economics-footnote">GST is treated here as included in the customer price: net sales = price ÷ (1 + GST). Marketplace deductions and GST handling vary by account, category and fulfilment.</div></div><div class="panel economics-result"><div class="eyebrow">CONTRIBUTION VIEW</div><div class="profit-hero"><span>Return-adjusted contribution / order</span><strong id="contributionValue">₹0</strong><b id="contributionBadge" class="tag tag-green">Healthy</b></div><div class="economics-rows" id="economicsRows"></div><div class="price-floor"><div><span class="eyebrow">ESTIMATED PRICE FLOOR</span><strong id="priceFloorValue">₹0</strong></div><p id="economicsWarning">Below this, current assumptions do not leave a ₹50 minimum contribution.</p></div><button class="button button-dark full-width" data-view="weekly">Use this in weekly review →</button></div></div>
         <div class="formula-strip"><div><span class="formula-number">01</span><strong>Pre-ad contribution</strong><p>Net sales − product − marketplace − fulfilment costs.</p></div><div><span class="formula-number">02</span><strong>Return-adjusted</strong><p>Subtract expected return cost from each order.</p></div><div><span class="formula-number">03</span><strong>Break-even ACOS</strong><p>Ad room ÷ attributed sales. No generic target.</p></div></div>
       </section>
 
@@ -225,8 +246,18 @@
       <button id="storageGateReload" class="button button-primary" type="button">Reload when ready</button>
     </div>
   </section>
+  <dialog id="productDialog" class="product-dialog">
+    <form id="createProductForm">
+      <div class="panel-header"><div><div class="eyebrow">NEW SKU</div><h3>Add a product</h3></div><button class="icon-button" id="closeProductDialog" type="button" aria-label="Close dialog">×</button></div>
+      <label class="field"><span>Product name</span><input id="newProductName" required /></label>
+      <label class="field"><span>SKU</span><input id="newProductSku" /></label>
+      <label class="field"><span>Marketplace</span><select id="newProductMarketplace"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label>
+      <div class="dialog-actions"><button class="button button-outline" id="cancelProductDialog" type="button">Cancel</button><button class="button button-primary" type="submit">Create product</button></div>
+    </form>
+  </dialog>
   <script src="database.js"></script>
   <script src="backup.js"></script>
+  <script src="listing-logic.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

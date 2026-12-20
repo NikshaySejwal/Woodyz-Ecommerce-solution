@@ -1,0 +1,202 @@
+# Spec-to-Plan Traceability Checkpoint
+metadata:
+  generated: "2026-12-20"
+  source_spec: "User-provided PRD in conversation: WOODYZ Listing Lab — Remaining Gaps & v2 Upgrade"
+  target_plan: ".github/plans/woodyz-listing-lab-v2/plan.md"
+
+summary:
+  total_requirements: 18
+  covered_requirements: 18
+  missing_requirements: 0
+  coverage_percentage: 100.0
+
+requirements:
+  - req_id: "REQ-001"
+    req_description: "My Products catalog with search, filters, and lifecycle actions"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.1"
+          description: "SKU catalog and product lifecycle"
+  - req_id: "REQ-002"
+    req_description: "Persistent product switcher filters all product-dependent workspaces"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.2"
+          description: "Persistent product switcher and strict record scoping"
+  - req_id: "REQ-003"
+    req_description: "UUID product model, indexed productId relationships, and safe v1 migration"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-1/Phase-2"
+      phase_name: "Foundational migration and P0 user stories"
+      items:
+        - item_id: "1.1"
+          description: "Versioned, non-destructive product data migration"
+        - item_id: "2.1"
+          description: "SKU catalog and product lifecycle"
+        - item_id: "2.2"
+          description: "Product-scoped records"
+  - req_id: "REQ-004"
+    req_description: "Correct contribution, floor, break-even ACOS, and invalid-margin handling"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.3"
+          description: "Correct unit economics and break-even ACOS"
+  - req_id: "REQ-005"
+    req_description: "Empty listing drafts do not show fabricated scores"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.4"
+          description: "Truthful listing score and two-layer Return Shield"
+  - req_id: "REQ-006"
+    req_description: "Separate facts entered from facts verified in draft copy"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.4"
+          description: "Truthful listing score and two-layer Return Shield"
+  - req_id: "REQ-007"
+    req_description: "No Listing Health card overflow at required viewports"
+    priority: "P0"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "P0 user stories"
+      items:
+        - item_id: "2.5"
+          description: "Responsive Listing Health card"
+  - req_id: "REQ-008"
+    req_description: "Deterministic linked-competitor n-gram gap analysis"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.1"
+          description: "Product-scoped keyword gap analysis"
+  - req_id: "REQ-009"
+    req_description: "Review objections produce evidence-linked prevention suggestions"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.2"
+          description: "Review objections and compliance flags"
+  - req_id: "REQ-010"
+    req_description: "Flag copy waste, byte overages, unsupported claims, and missing measurements"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.2"
+          description: "Review objections and compliance flags"
+  - req_id: "REQ-011"
+    req_description: "Reviewable four-field current-versus-suggested copy diffs"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.3"
+          description: "Reviewable side-by-side copy suggestions"
+  - req_id: "REQ-012"
+    req_description: "Seeded, editable, executable Rule Library"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.4"
+          description: "Seeded, executable Rule Library"
+  - req_id: "REQ-013"
+    req_description: "MV3 setup, user-triggered modes, product selection, capture schema, and JSON import"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "P1 user stories"
+      items:
+        - item_id: "3.5"
+          description: "Extension setup and versioned capture contract"
+  - req_id: "REQ-014"
+    req_description: "Preview-first product-scoped Seller Central and Seller Hub CSV import"
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-4"
+      phase_name: "P2 user stories"
+      items:
+        - item_id: "4.1"
+          description: "Product-scoped marketplace CSV import"
+        - item_id: "4.2"
+          description: "Daily Log empty states and product filters"
+  - req_id: "REQ-015"
+    req_description: "Product-scoped experiments with one field and before/after snapshots"
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-4"
+      phase_name: "P2 user stories"
+      items:
+        - item_id: "4.3"
+          description: "Controlled, product-scoped experiment snapshots"
+  - req_id: "REQ-016"
+    req_description: "Six-workspace numbering, balanced grid, date conventions, and empty-state polish"
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-4"
+      phase_name: "P2 user stories"
+      items:
+        - item_id: "4.2"
+          description: "Daily Log empty states and product filters"
+        - item_id: "4.4"
+          description: "Cross-workspace UI and copy polish"
+  - req_id: "REQ-017"
+    req_description: "Local-first, user-controlled capture, honest evidence, and no credentials/API publishing"
+    priority: "P0"
+    plan_mapping:
+      phase: "All phases"
+      phase_name: "Cross-cutting constraints"
+      items:
+        - item_id: "1.1"
+          description: "Safe migration and backup preservation"
+        - item_id: "3.1"
+          description: "Observed-only keyword evidence"
+        - item_id: "3.2"
+          description: "Evidence-linked objections and compliance"
+        - item_id: "3.3"
+          description: "Explicit review before applying copy"
+        - item_id: "3.5"
+          description: "User-triggered extension capture"
+        - item_id: "5.1"
+          description: "Cross-cutting acceptance validation"
+  - req_id: "REQ-018"
+    req_description: "Recommended ITC/damaged-return modeling and separate unit-price/quantity check"
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-4"
+      phase_name: "P2 user stories"
+      items:
+        - item_id: "4.5"
+          description: "Recommended economics extensions"
+
+missing_requirements: []
+orphan_plan_items: []
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "Playwright is unavailable and dependency installation requires user approval."

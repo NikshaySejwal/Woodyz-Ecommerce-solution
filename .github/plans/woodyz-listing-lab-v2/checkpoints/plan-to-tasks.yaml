@@ -1,0 +1,234 @@
+# Plan-to-Tasks Traceability Checkpoint
+metadata:
+  generated: "2026-12-20"
+  source_plan: ".github/plans/woodyz-listing-lab-v2/plan.md"
+  target_tasks: ".github/plans/woodyz-listing-lab-v2/plan.md#implementation-steps"
+
+summary:
+  total_plan_items: 17
+  covered_plan_items: 17
+  missing_plan_items: 0
+  coverage_percentage: 100.0
+  total_tasks_generated: 28
+  orphan_tasks: 0
+
+phases:
+  - phase_id: "Phase-1"
+    phase_name: "Foundational migration and test fixtures"
+    items:
+      - item_id: "1.1"
+        description: "Versioned, non-destructive product data migration"
+        tasks:
+          - task_id: "T001"
+            description: "Add v1 fixtures and migration safety tests"
+          - task_id: "T002"
+            description: "Add schema v2 and migration"
+          - task_id: "T003"
+            description: "Preserve backup and application compatibility"
+  - phase_id: "Phase-2"
+    phase_name: "P0 user stories"
+    items:
+      - item_id: "2.1"
+        description: "SKU catalog and product lifecycle"
+        tasks:
+          - task_id: "T004"
+            description: "Add product CRUD and active product state"
+          - task_id: "T005"
+            description: "Add catalog UI and lifecycle actions"
+      - item_id: "2.2"
+        description: "Persistent product switcher and strict record scoping"
+        tasks:
+          - task_id: "T006"
+            description: "Add persistent switcher and view updates"
+          - task_id: "T007"
+            description: "Scope related records and imports by productId"
+      - item_id: "2.3"
+        description: "Correct unit economics and break-even ACOS"
+        tasks:
+          - task_id: "T008"
+            description: "Add exact economics and edge-case tests"
+          - task_id: "T009"
+            description: "Implement confirmed formulas"
+          - task_id: "T010"
+            description: "Render ACOS bases and margin warnings"
+      - item_id: "2.4"
+        description: "Truthful listing score and two-layer Return Shield"
+        tasks:
+          - task_id: "T011"
+            description: "Add empty/fact/copy scoring tests"
+          - task_id: "T012"
+            description: "Implement fact versus draft validation"
+      - item_id: "2.5"
+        description: "Responsive Listing Health card"
+        tasks:
+          - task_id: "T013"
+            description: "Fix responsive overflow and add viewport assertions"
+  - phase_id: "Phase-3"
+    phase_name: "P1 user stories"
+    items:
+      - item_id: "3.1"
+        description: "Deterministic product-scoped keyword gaps"
+        tasks:
+          - task_id: "T014"
+            description: "Implement and test tokenizer and n-grams"
+      - item_id: "3.2"
+        description: "Review objections and compliance flags"
+        tasks:
+          - task_id: "T015"
+            description: "Implement objection and copy hygiene findings"
+      - item_id: "3.3"
+        description: "Reviewable side-by-side copy suggestions"
+        tasks:
+          - task_id: "T016"
+            description: "Implement field diffs, edits, and individual acceptance"
+      - item_id: "3.4"
+        description: "Seeded, executable Rule Library"
+        tasks:
+          - task_id: "T017"
+            description: "Add rule schema, seeds, and evaluators"
+          - task_id: "T018"
+            description: "Add Rule Library modal CRUD"
+      - item_id: "3.5"
+        description: "Extension setup and versioned capture contract"
+        tasks:
+          - task_id: "T019"
+            description: "Add setup panel and JSON fallback"
+          - task_id: "T020"
+            description: "Update popup capture modes and product selection"
+          - task_id: "T021"
+            description: "Validate, scope, and persist extension payloads"
+  - phase_id: "Phase-4"
+    phase_name: "P2 user stories"
+    items:
+      - item_id: "4.1"
+        description: "Product-scoped marketplace CSV import"
+        tasks:
+          - task_id: "T022"
+            description: "Implement import mapping, preview, and validation"
+      - item_id: "4.2"
+        description: "Daily Log empty states and product filters"
+        tasks:
+          - task_id: "T023"
+            description: "Apply scoped logs, date format, and empty states"
+      - item_id: "4.3"
+        description: "Controlled, product-scoped experiment snapshots"
+        tasks:
+          - task_id: "T024"
+            description: "Extend experiment model and migration"
+          - task_id: "T025"
+            description: "Add experiment workflow and history controls"
+      - item_id: "4.4"
+        description: "Cross-workspace UI and copy polish"
+        tasks:
+          - task_id: "T026"
+            description: "Polish numbering, layout, copy, and dates"
+      - item_id: "4.5"
+        description: "Recommended economics extensions"
+        tasks:
+          - task_id: "T027"
+            description: "Add optional ITC/damage and quantity assumptions"
+  - phase_id: "Phase-5"
+    phase_name: "Cross-cutting acceptance validation"
+    items:
+      - item_id: "5.1"
+        description: "Migration, persistence, browser, and extension acceptance"
+        tasks:
+          - task_id: "T028"
+            description: "Run automated and isolated browser acceptance checks"
+
+missing_plan_items: []
+orphan_tasks: []
+
+upstream_trace:
+  - plan_item: "1.1"
+    source_requirements: ["REQ-003", "REQ-017"]
+    tasks: ["T001", "T002", "T003"]
+    full_trace: "REQ-003,REQ-017 → Plan 1.1 → T001,T002,T003"
+  - plan_item: "2.1"
+    source_requirements: ["REQ-001", "REQ-003"]
+    tasks: ["T004", "T005"]
+    full_trace: "REQ-001,REQ-003 → Plan 2.1 → T004,T005"
+  - plan_item: "2.2"
+    source_requirements: ["REQ-002", "REQ-003", "REQ-013", "REQ-014", "REQ-015"]
+    tasks: ["T006", "T007"]
+    full_trace: "REQ-002,REQ-003,REQ-013,REQ-014,REQ-015 → Plan 2.2 → T006,T007"
+  - plan_item: "2.3"
+    source_requirements: ["REQ-004"]
+    tasks: ["T008", "T009", "T010"]
+    full_trace: "REQ-004 → Plan 2.3 → T008,T009,T010"
+  - plan_item: "2.4"
+    source_requirements: ["REQ-005", "REQ-006"]
+    tasks: ["T011", "T012"]
+    full_trace: "REQ-005,REQ-006 → Plan 2.4 → T011,T012"
+  - plan_item: "2.5"
+    source_requirements: ["REQ-007"]
+    tasks: ["T013"]
+    full_trace: "REQ-007 → Plan 2.5 → T013"
+  - plan_item: "3.1"
+    source_requirements: ["REQ-008", "REQ-017"]
+    tasks: ["T014"]
+    full_trace: "REQ-008,REQ-017 → Plan 3.1 → T014"
+  - plan_item: "3.2"
+    source_requirements: ["REQ-009", "REQ-010", "REQ-017"]
+    tasks: ["T015"]
+    full_trace: "REQ-009,REQ-010,REQ-017 → Plan 3.2 → T015"
+  - plan_item: "3.3"
+    source_requirements: ["REQ-011", "REQ-017"]
+    tasks: ["T016"]
+    full_trace: "REQ-011,REQ-017 → Plan 3.3 → T016"
+  - plan_item: "3.4"
+    source_requirements: ["REQ-012"]
+    tasks: ["T017", "T018"]
+    full_trace: "REQ-012 → Plan 3.4 → T017,T018"
+  - plan_item: "3.5"
+    source_requirements: ["REQ-013", "REQ-017"]
+    tasks: ["T019", "T020", "T021"]
+    full_trace: "REQ-013,REQ-017 → Plan 3.5 → T019,T020,T021"
+  - plan_item: "4.1"
+    source_requirements: ["REQ-014", "REQ-017"]
+    tasks: ["T022"]
+    full_trace: "REQ-014,REQ-017 → Plan 4.1 → T022"
+  - plan_item: "4.2"
+    source_requirements: ["REQ-014", "REQ-016"]
+    tasks: ["T023"]
+    full_trace: "REQ-014,REQ-016 → Plan 4.2 → T023"
+  - plan_item: "4.3"
+    source_requirements: ["REQ-015"]
+    tasks: ["T024", "T025"]
+    full_trace: "REQ-015 → Plan 4.3 → T024,T025"
+  - plan_item: "4.4"
+    source_requirements: ["REQ-016", "REQ-017"]
+    tasks: ["T026"]
+    full_trace: "REQ-016,REQ-017 → Plan 4.4 → T026"
+  - plan_item: "4.5"
+    source_requirements: ["REQ-018"]
+    tasks: ["T027"]
+    full_trace: "REQ-018 → Plan 4.5 → T027"
+  - plan_item: "5.1"
+    source_requirements:
+      - "REQ-001"
+      - "REQ-002"
+      - "REQ-003"
+      - "REQ-004"
+      - "REQ-005"
+      - "REQ-006"
+      - "REQ-007"
+      - "REQ-008"
+      - "REQ-009"
+      - "REQ-010"
+      - "REQ-011"
+      - "REQ-012"
+      - "REQ-013"
+      - "REQ-014"
+      - "REQ-015"
+      - "REQ-016"
+      - "REQ-017"
+      - "REQ-018"
+    tasks: ["T028"]
+    full_trace: "REQ-001–REQ-018 → Plan 5.1 → T028"
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "Playwright dependency installation requires user approval before execution."

@@ -1,7 +1,9 @@
 # WOODYZ Listing Lab — Product Research Studio
 
-A single-owner, static workspace served locally. It has no application server, login or cloud database.
+A single-owner, static workspace served locally or from GitHub Pages. It has no application server, login or cloud database.
 
+- SKU-based product catalog with an active-product switcher
+- product-scoped listing, economics, captures, research, daily logs and experiments
 - local product-image upload and preview (never uploaded)
 - competitor/review evidence capture from pasted text or the Chrome extension handoff
 - recurring phrase extraction labeled as observed evidence, not search volume
@@ -12,7 +14,7 @@ A single-owner, static workspace served locally. It has no application server, l
 
 ## Safe data model
 
-The app stores structured records in this browser's IndexedDB. Data is not synchronized across browsers or devices. On first startup, existing localStorage data at the same origin is copied into IndexedDB only after the user confirms a verified backup; the new records are checked before activation and the original localStorage copy is retained. Browser data is origin-specific, so moving from the old GitHub Pages origin to localhost requires importing that device's exported JSON file. Use **Backup & setup** to export all database stores as an AES-256-GCM encrypted JSON file. A password-derived key uses PBKDF2-SHA-256 (600,000 iterations) with a fresh random salt and IV. WOODYZ never stores the password or key; losing the password means the backup cannot be decrypted.
+The app stores structured records in this browser's IndexedDB using schema v2. Each product has a UUID and linked captures, research, economics, daily logs and experiments; rules remain shared. Data is not synchronized across browsers or devices. A v1 database is transactionally upgraded to the product schema, while first-start localStorage migration still requires a verified backup and retains the original copy. Browser data is origin-specific, so moving between GitHub Pages and localhost requires importing an exported JSON file. Use **Backup & setup** to export all database stores as an AES-256-GCM encrypted JSON file. A password-derived key uses PBKDF2-SHA-256 (600,000 iterations) with a fresh random salt and IV. WOODYZ never stores the password or key; losing the password means the backup cannot be decrypted. Encrypted v1 backups remain importable and are upgraded during preview.
 
 Restore decrypts and validates the backup before showing a preview. The merge is transactional: identical IDs are skipped, conflicting IDs keep the existing local record, new records are added, and empty starter placeholders are replaced. Confirm the preview before the write begins. If the database changes after preview, the restore is rejected and must be previewed again. Older unencrypted WOODYZ JSON exports remain available as a clearly flagged, one-time migration path. Keep each timestamped backup file in your chosen private location; the app's recent-export history stores metadata only, not copies of backup files. Transfer the backup password separately from the file.
 
