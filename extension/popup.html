@@ -7,7 +7,12 @@
       <div class="tab-row"><select id="sourceTab"><option value="">Find open marketplace tabs…</option></select><button id="refreshTabs" class="refresh-button" type="button">Refresh</button></div>
     </label>
     <label>WOODYZ app URL<input id="appUrl" type="url" placeholder="https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/"></label>
-    <div class="actions"><button id="collectProduct" disabled>Collect product</button><button id="collectReference" class="secondary" disabled>Save as competitor reference</button></div>
+    <div class="actions">
+      <button id="collectProduct" disabled>Collect product (with reviews)</button>
+      <button id="collectReference" class="secondary" disabled>Save as competitor reference</button>
+      <button id="autoScrollCollect" class="secondary" disabled>Auto-scroll search / storefront</button>
+      <button id="stopAutoScroll" class="stop-button hidden" type="button">Stop scrolling</button>
+    </div>
     <button id="collectVisible" class="link-button" disabled>Collect visible search results</button>
     <p id="status" class="status" aria-live="polite"></p>
     <section id="capturePreview" class="capture-card hidden" aria-live="polite">
@@ -15,7 +20,11 @@
       <p id="captureFacts"></p>
       <pre id="captureText"></pre>
     </section>
-    <button id="sendCapture" class="send-button" disabled>Open captured data in WOODYZ</button>
+    <div class="sync-actions">
+      <button id="syncServer" class="sync-button" disabled>Sync batch to local server</button>
+      <button id="sendCapture" class="send-button" disabled>Open captured data in WOODYZ</button>
+    </div>
+    <label class="server-label">Local sync server<input id="localServerUrl" type="url" value="http://127.0.0.1:4173"></label>
     <div class="safety">User-triggered only. No background scraping, password collection or CAPTCHA bypass.</div>
   </main><script src="popup.js"></script>
 </body></html>

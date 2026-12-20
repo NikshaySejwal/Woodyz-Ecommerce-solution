@@ -128,13 +128,13 @@
         <div class="listing-layout">
           <div class="panel editor-panel">
             <div class="panel-header"><div><div class="eyebrow">PRODUCT FACTS</div><h3>What are you actually selling?</h3></div><span class="source-label">You control the source</span></div>
-            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>SKU</span><input id="skuInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="brandInput" type="text" /></label><label class="field"><span>Category</span><input id="categoryInput" type="text" /></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Size / variant</span><input id="sizeInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>SKU</span><input id="skuInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="brandInput" type="text" /></label><label class="field"><span>Category</span><input id="categoryInput" type="text" /></label><label class="field"><span>Product type <small>Optional</small></span><input id="productTypeInput" type="text" placeholder="e.g. Shape Sorting Board" /></label><label class="field"><span>Main feature <small>Optional</small></span><input id="mainFeatureInput" type="text" placeholder="e.g. Chunky 6-shape peg slots" /></label><label class="field"><span>Use case <small>Optional</small></span><input id="useCaseInput" type="text" placeholder="e.g. Montessori-style sorting, gifting" /></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Finish / craft <small>Optional</small></span><input id="finishOrCraftInput" type="text" placeholder="e.g. CO₂ laser-cut, CNC, UV-printed" /></label><label class="field"><span>USP / differentiator <small>Optional</small></span><input id="uspDifferentiatorInput" type="text" placeholder="e.g. Engraved storage guide" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Size / variant</span><input id="sizeInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label><label class="field"><span>Compliance note <small>Optional, never auto-invented</small></span><input id="complianceNoteInput" type="text" placeholder="Only verified notes you can prove" /></label></div>
             <div class="divider"></div>
-            <div class="panel-header editor-subhead"><div><div class="eyebrow">LISTING DRAFT</div><h3>Say it so nobody has to guess.</h3></div><span class="character-note" id="titleCount">0 / 200</span></div>
-            <label class="field"><span>Title <small>Put the product, use case and differentiator first.</small></span><input id="titleInput" type="text" maxlength="200" /></label>
+            <div class="panel-header editor-subhead"><div><div class="eyebrow">LISTING DRAFT</div><h3>Say it so nobody has to guess.</h3></div><span class="character-note" id="titleCount">0 / 160</span></div>
+            <label class="field"><span>Title <small>Editable guideline (not a universal marketplace limit): <input id="titleGuidelineInput" class="guideline-input" type="number" min="40" max="300" step="1" value="160" aria-label="Editable title character guideline" /> chars</small></span><input id="titleInput" type="text" maxlength="300" /></label>
             <label class="field"><span>Key bullets <small>One customer promise per line.</small></span><textarea id="bulletsInput" rows="6"></textarea></label>
             <label class="field"><span>Description <small>Keep claims accurate to the product in hand.</small></span><textarea id="descriptionInput" rows="6"></textarea></label>
-            <label class="field"><span>Backend search terms <small>Amazon India check is configured to 200 UTF-8 bytes; verify current marketplace rules before relying on it.</small></span><textarea id="backendInput" rows="3"></textarea><div class="field-footer"><span id="backendBytes">0 bytes</span><span id="backendWarning" class="field-status"></span></div></label>
+            <label class="field"><span>Backend search terms <small>Editable UTF-8 byte limit (Amazon.in default — verify in Seller Central): <input id="backendGuidelineInput" class="guideline-input" type="number" min="40" max="500" step="1" value="200" aria-label="Editable backend search terms UTF-8 byte limit" /> bytes</small></span><textarea id="backendInput" rows="3"></textarea><div class="field-footer"><span id="backendBytes">0 bytes</span><span id="backendWarning" class="field-status"></span></div></label>
             <div class="listing-output" id="listingOutput"><div class="output-label">COPY-READY OUTPUT</div><pre id="listingOutputText"></pre></div>
           </div>
           <aside class="listing-aside">
@@ -144,6 +144,23 @@
             <div class="panel evidence-panel"><div class="eyebrow">WHY THIS MATTERS</div><h3>Clarity is a conversion feature.</h3><p>Most avoidable returns start with a mismatch between what the buyer imagined and what arrived. Dimensions, pieces, finish and age fit are not footnotes.</p><button class="text-button" data-view="library">See return-prevention rules →</button></div>
           </aside>
         </div>
+        <section class="panel review-panel" id="reviewPanel" aria-label="Current vs Suggested Listing Review">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow terracotta">CURRENT VS. SUGGESTED</div>
+              <h3>Knowledge-driven draft review</h3>
+              <p class="source-label">Built locally from this SKU’s Product Facts and linked competitor captures only. Nothing is overwritten until you accept it.</p>
+            </div>
+            <div class="heading-actions">
+              <button class="button button-outline" id="generateSuggestionsButton" type="button">Generate suggestions</button>
+              <button class="button button-primary" id="applySelectedSuggestionsButton" type="button" disabled>Apply selected to Listing Lab</button>
+            </div>
+          </div>
+          <div id="whySuggestionsStrip" class="why-strip hidden"></div>
+          <div id="reviewComparisonBody" class="review-comparison">
+            <div class="empty-research">Click <b>Generate suggestions</b> (or <b>Improve listing with competitor evidence</b>) to compare your current copy against evidence-tagged suggestions.</div>
+          </div>
+        </section>
       </section>
 
       <section class="view" id="view-research" data-title="Product Research Studio">
@@ -156,7 +173,23 @@
             <div class="research-note"><span>◎</span><p>Drafts will not invent a feature from a competitor capture. Verify every generated line against the product in hand.</p></div>
           </div>
           <div class="panel competitor-panel"><div class="panel-header"><div><div class="eyebrow">02 / COMPETITOR REFERENCES</div><h3>Capture the market you can see</h3></div><span class="tag tag-amber" id="captureCount">0 saved</span></div>
-            <div class="extension-callout"><div class="extension-mark">W</div><div><strong>Manual weekly refresh · saved in this browser</strong><p>On competitor pages, choose <b>Save as competitor reference</b>. A fresh capture of the same listing replaces its saved data; different listing URLs stay as separate records.</p></div></div>
+            <div class="extension-callout"><div class="extension-mark">W</div><div><strong>Manual weekly refresh · saved in this browser</strong><p>On competitor pages, choose <b>Save as competitor reference</b>, or use <b>Auto-scroll search / storefront</b> to collect unique ASIN/PID listings in bulk and sync to <code>http://127.0.0.1:4173</code>.</p></div></div>
+            <div class="suggested-queries-box">
+              <div class="eyebrow">SUGGESTED MARKETPLACE SEARCHES</div>
+              <p class="source-label">Click to search Amazon.in or Flipkart for related listings, then run the extension.</p>
+              <div id="suggestedQueriesList" class="suggested-queries"></div>
+            </div>
+            <div class="sync-bar" id="localServerSyncPanel">
+              <div class="sync-bar-top">
+                <div><div class="eyebrow">LOCAL SERVER SYNC (OPTIONAL)</div><strong id="localServerStatus">Not checked</strong></div>
+                <div class="sync-bar-actions">
+                  <button class="button button-outline" id="checkLocalServerButton" type="button">Check server</button>
+                  <button class="button button-dark" id="pullServerCapturesButton" type="button">Pull &amp; categorize</button>
+                </div>
+              </div>
+              <p class="source-label">Run <code>node server.js</code> locally to capture unlimited batches to disk (<code>data/woodyz-local-db.json</code>). Works from both <code>localhost:4173</code> and GitHub Pages.</p>
+              <div id="serverInboxList" class="server-inbox-list"></div>
+            </div>
             <label class="field"><span>Paste a capture or review text <small>One source at a time</small></span><textarea id="researchSourceText" rows="7" placeholder="Paste review text, competitor bullets, or the JSON copied by the extension..."></textarea></label>
             <div class="capture-actions"><button class="button button-outline" id="importResearchTextButton">Add source text</button><button class="text-button" id="showExtensionHelp">How the extension works →</button></div>
             <div id="captureList" class="capture-list"></div>

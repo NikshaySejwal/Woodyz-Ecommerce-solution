@@ -57,7 +57,12 @@ const legacyStarterState = {
 
 const starterState = {
   version: 3,
-  product: { name: '', marketplace: '', brand: '', category: '', material: '', age: '', size: '', dimensions: '', components: '', title: '', bullets: '', description: '', backend: '' },
+  product: {
+    name: '', marketplace: '', brand: '', category: '',
+    productType: '', mainFeature: '', useCase: '', finishOrCraft: '', uspDifferentiator: '', complianceNote: '',
+    material: '', age: '', size: '', dimensions: '', components: '',
+    title: '', bullets: '', description: '', backend: ''
+  },
   economics: { price: 0, gst: 0, cost: 0, packaging: 0, feeRate: 0, fixedFee: 0, shipping: 0, ad: 0, returnRate: 0, returnCost: 0 },
   rules: [],
   daily: [],
@@ -156,6 +161,7 @@ function readLegacyState() {
 
 let productCatalog = [];
 let activeProductId = null;
+let currentSuggestions = null;
 let state = structuredClone(starterState);
 
 async function loadState() {
@@ -288,12 +294,14 @@ function renderProducts() {
 async function openProduct(productId) {
   await WOODYZ_DB.setActiveProduct(productId);
   activeProductId = productId;
+  currentSuggestions = null;
   state = normalizeState(await WOODYZ_DB.getProductWorkspace(productId));
   productCatalog = await WOODYZ_DB.listProducts();
   fillForms();
   renderProductSwitcher();
   renderAll();
   renderResearch();
+  renderSuggestionsPanel();
   navigate('listing');
 }
 
@@ -320,6 +328,7 @@ async function handleProductAction(event) {
       if (activeProductId === product.id) {
         const globalRules = state.rules;
         activeProductId = null;
+        currentSuggestions = null;
         state = structuredClone(starterState);
         state.rules = globalRules;
         const remaining = await WOODYZ_DB.listProducts();
@@ -331,6 +340,7 @@ async function handleProductAction(event) {
         fillForms();
         renderAll();
         renderResearch();
+        renderSuggestionsPanel();
       }
     } else if (action.dataset.productAction === 'duplicate') {
       const workspace = await WOODYZ_DB.getProductWorkspace(product.id);
@@ -343,12 +353,14 @@ async function handleProductAction(event) {
       copy.experiments = [];
       copy.research = { ...copy.research, productCaptures: [], sources: [], signals: [], risks: [] };
       activeProductId = await WOODYZ_DB.createProduct(copy.product);
+      currentSuggestions = null;
       copy.product.productId = activeProductId;
       state = normalizeState(copy);
       await saveState();
       fillForms();
       renderAll();
       renderResearch();
+      renderSuggestionsPanel();
     }
     productCatalog = await WOODYZ_DB.listProducts();
     renderProductSwitcher();
@@ -359,11 +371,36 @@ async function handleProductAction(event) {
 }
 
 function fillForms() {
-  const p = state.product; setValue('skuInput', p.sku); setValue('productNameInput', p.name); setValue('marketplaceInput', p.marketplace); setValue('brandInput', p.brand); setValue('categoryInput', p.category); setValue('materialInput', p.material); setValue('ageInput', p.age); setValue('sizeInput', p.size); setValue('dimensionsInput', p.dimensions); setValue('componentsInput', p.components); setValue('titleInput', p.title); setValue('bulletsInput', p.bullets); setValue('descriptionInput', p.description); setValue('backendInput', p.backend);
+  const p = state.product;
+  setValue('skuInput', p.sku); setValue('productNameInput', p.name); setValue('marketplaceInput', p.marketplace);
+  setValue('brandInput', p.brand); setValue('categoryInput', p.category);
+  setValue('productTypeInput', p.productType); setValue('mainFeatureInput', p.mainFeature);
+  setValue('useCaseInput', p.useCase); setValue('finishOrCraftInput', p.finishOrCraft);
+  setValue('uspDifferentiatorInput', p.uspDifferentiator); setValue('complianceNoteInput', p.complianceNote);
+  setValue('materialInput', p.material); setValue('ageInput', p.age); setValue('sizeInput', p.size);
+  setValue('dimensionsInput', p.dimensions); setValue('componentsInput', p.components);
+  setValue('titleInput', p.title); setValue('bulletsInput', p.bullets);
+  setValue('descriptionInput', p.description); setValue('backendInput', p.backend);
   const e = state.economics; setValue('priceInput', e.price || ''); setValue('gstInput', e.gst || ''); setValue('costInput', e.cost || ''); setValue('packagingInput', e.packaging || ''); setValue('feeRateInput', e.feeRate || ''); setValue('fixedFeeInput', e.fixedFee || ''); setValue('shippingInput', e.shipping || ''); setValue('adInput', e.ad || ''); setValue('returnRateInput', e.returnRate || ''); setValue('returnCostInput', e.returnCost || '');
   setValue('dailyDateInput', todayISO()); setValue('experimentStart', todayISO()); setValue('experimentReview', addDays(todayISO(), 7));
 }
-function captureProduct() { state.product = { ...state.product, sku: getValue('skuInput'), name: getValue('productNameInput'), marketplace: getValue('marketplaceInput'), brand: getValue('brandInput'), category: getValue('categoryInput'), material: getValue('materialInput'), age: getValue('ageInput'), size: getValue('sizeInput'), dimensions: getValue('dimensionsInput'), components: getValue('componentsInput'), title: getValue('titleInput'), bullets: getValue('bulletsInput'), description: getValue('descriptionInput'), backend: getValue('backendInput') }; saveState(); }
+function captureProduct() {
+  state.product = {
+    ...state.product,
+    sku: getValue('skuInput'), name: getValue('productNameInput'), marketplace: getValue('marketplaceInput'),
+    brand: getValue('brandInput'), category: getValue('categoryInput'),
+    productType: getValue('productTypeInput'), mainFeature: getValue('mainFeatureInput'),
+    useCase: getValue('useCaseInput'), finishOrCraft: getValue('finishOrCraftInput'),
+    uspDifferentiator: getValue('uspDifferentiatorInput'), complianceNote: getValue('complianceNoteInput'),
+    material: getValue('materialInput'), age: getValue('ageInput'), size: getValue('sizeInput'),
+    dimensions: getValue('dimensionsInput'), components: getValue('componentsInput'),
+    title: getValue('titleInput'), bullets: getValue('bulletsInput'),
+    description: getValue('descriptionInput'), backend: getValue('backendInput')
+  };
+  saveState();
+}
+function titleGuideline() { const value = Number(getValue('titleGuidelineInput')); return Number.isFinite(value) && value >= 40 ? Math.min(300, Math.round(value)) : 160; }
+function backendGuideline() { const value = Number(getValue('backendGuidelineInput')); return Number.isFinite(value) && value >= 40 ? Math.min(500, Math.round(value)) : 200; }
 function captureEconomics() { state.economics = { price: safeNumber('priceInput'), gst: safeNumber('gstInput'), cost: safeNumber('costInput'), packaging: safeNumber('packagingInput'), feeRate: safeNumber('feeRateInput'), fixedFee: safeNumber('fixedFeeInput'), shipping: safeNumber('shippingInput'), ad: safeNumber('adInput'), returnRate: safeNumber('returnRateInput'), returnCost: safeNumber('returnCostInput') }; saveState(); }
 
 function validation() { return window.WOODYZ_LOGIC.validationForListing(state.product); }
@@ -377,9 +414,11 @@ function renderListing() {
   document.getElementById('listingScore').textContent = hasListing ? score : '—';
   document.getElementById('listingProductName').textContent = p.name || 'No product name';
   document.getElementById('listingMarketplace').textContent = p.marketplace || 'Marketplace not set';
-  document.getElementById('titleCount').textContent = `${result.titleLength} / 200`;
-  document.getElementById('backendBytes').textContent = `${result.backendBytes} UTF-8 bytes`;
-  const backendWarning = document.getElementById('backendWarning'); backendWarning.className = 'field-status'; if (result.backendBytes > 200) { backendWarning.textContent = 'Over configured 200-byte check'; backendWarning.classList.add('warn'); } else { backendWarning.textContent = result.backendBytes ? 'Within configured check' : 'Add relevant terms only'; backendWarning.classList.add(result.backendBytes ? 'good' : 'warn'); }
+  const titleLimit = titleGuideline();
+  const backendLimit = backendGuideline();
+  document.getElementById('titleCount').textContent = `${result.titleLength} / ${titleLimit} guideline`;
+  document.getElementById('backendBytes').textContent = `${result.backendBytes} / ${backendLimit} UTF-8 bytes`;
+  const backendWarning = document.getElementById('backendWarning'); backendWarning.className = 'field-status'; if (result.backendBytes > backendLimit) { backendWarning.textContent = `Over editable ${backendLimit}-byte limit`; backendWarning.classList.add('warn'); } else { backendWarning.textContent = result.backendBytes ? `Within editable ${backendLimit}-byte limit` : 'Add relevant terms only'; backendWarning.classList.add(result.backendBytes ? 'good' : 'warn'); }
   const verdict = document.getElementById('scoreVerdict'); const message = document.getElementById('scoreMessage'); if (!hasListing) { verdict.textContent = 'Add your listing'; message.textContent = 'Capture a product page with the extension or enter your own product facts.'; } else if (score >= 85) { verdict.textContent = 'Publish-ready draft'; message.textContent = 'The basics are clear. Verify every claim and use current marketplace rules before publishing.'; } else if (score >= 65) { verdict.textContent = 'Good foundation'; message.textContent = 'Make the customer’s decision easier with proof, not more adjectives.'; } else { verdict.textContent = 'Needs a clarity pass'; message.textContent = 'Start with dimensions, components, material and the customer’s main use case.'; }
   document.getElementById('scoreBreakdown').innerHTML = hasListing
     ? [['Verified in draft', Math.round(result.passCount / result.checks.length * 100)], ['Customer clarity', Math.min(100, Math.round((wordCount(p.bullets) / 65) * 100))], ['Keyword hygiene', result.duplicateWords.length ? 45 : 100]]
@@ -418,7 +457,7 @@ function renderProductCapture() {
       formatDate((capture.updatedAt || capture.capturedAt || '').slice(0, 10))
     ].filter(Boolean);
     const index = captures.indexOf(capture);
-    return `<article class="product-capture-item"><strong>${escapeHtml(capture.productName || capture.title || 'Untitled product')}</strong><small>${meta.map(escapeHtml).join(' · ')}</small><details><summary>View all captured data</summary><pre>${escapeHtml(JSON.stringify(capture, null, 2))}</pre></details><div class="product-capture-actions"><button class="button button-primary" data-use-product-capture="${index}">Use as my product</button><button class="text-button" data-remove-product-capture="${index}">Remove</button></div></article>`;
+    return `<article class="product-capture-item"><strong>${escapeHtml(capture.productName || capture.title || 'Untitled product')}</strong><small>${meta.map(escapeHtml).join(' · ')}</small><details><summary>View all captured data</summary><pre>${escapeHtml(JSON.stringify(capture, null, 2))}</pre></details><div class="product-capture-actions"><button class="button button-primary" data-use-product-capture="${index}">Use as my product</button><button class="button button-outline" data-create-sku-capture="${index}">Create as new SKU</button><button class="text-button" data-remove-product-capture="${index}">Remove</button></div></article>`;
   }).join('');
 }
 
@@ -614,9 +653,10 @@ async function restoreBackup() {
     committed = true;
     restoredWorkspace = result.workspace;
     activeProductId = result.activeProductId || null;
+    currentSuggestions = null;
     productCatalog = await WOODYZ_DB.listProducts();
     state = normalizeState(result.workspace);
-    fillForms(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch();
+    fillForms(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch(); renderSuggestionsPanel();
     pendingRestore = null;
     document.getElementById('backupRestorePreview').classList.add('hidden');
     document.getElementById('backupRestorePassword').value = '';
@@ -661,6 +701,7 @@ function saveReferenceCapture(capture) {
   const now = new Date().toISOString();
   const source = {
     ...capture,
+    ...(activeProductId ? { productId: activeProductId } : {}),
     id: previous?.id || `src${Date.now()}`,
     type: 'Chrome extension capture',
     text: capture.reviewText || capture.pageText || capture.text || capture.description || JSON.stringify(capture),
@@ -762,6 +803,158 @@ function useProductCapture(capture) {
 }
 async function importCaptureFromHash() { const match = window.location.hash.match(/^#capture=([^&]+)/); if (!match) return; try { if (match[1].length > 350000) throw new Error('The capture payload is too large.'); const imported = await applyExtensionCapture(decodeCapture(match[1])); if (!imported) showToast('The capture did not contain usable product fields.'); } catch (error) { showToast(`Could not save the extension capture: ${error.message}`); } finally { history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`); } }
 
+async function createProductFromCapture(capture) {
+  const clean = value => String(value || '').trim();
+  const bullets = Array.isArray(capture.bullets) ? capture.bullets.filter(Boolean).join('\n') : clean(capture.bullets);
+  const newProduct = {
+    name: clean(capture.productName || capture.title) || 'Captured product',
+    sku: clean(capture.productIdentifier || ''),
+    marketplace: clean(capture.marketplace),
+    brand: clean(capture.brand),
+    category: window.WOODYZ_LOGIC.inferCaptureCategory(capture),
+    material: clean(capture.material),
+    age: clean(capture.ageGroup),
+    size: clean(capture.size),
+    dimensions: clean(capture.dimensions),
+    components: clean(capture.components),
+    title: clean(capture.title),
+    bullets,
+    description: clean(capture.description)
+  };
+  activeProductId = await WOODYZ_DB.createProduct(newProduct);
+  currentSuggestions = null;
+  state = normalizeState({
+    ...structuredClone(starterState),
+    product: { ...starterState.product, ...newProduct, productId: activeProductId }
+  });
+  await saveState();
+  productCatalog = await WOODYZ_DB.listProducts();
+  renderProductSwitcher();
+  fillForms();
+  renderAll();
+  renderResearch();
+  renderSuggestionsPanel();
+  navigate('listing');
+  showToast(`Created new SKU "${newProduct.name}" in My Products.`);
+}
+const LOCAL_SERVER_ORIGIN = 'http://127.0.0.1:4173';
+let serverDbCache = null;
+function renderSuggestedSearches() {
+  const el = document.getElementById('suggestedQueriesList');
+  if (!el) return;
+  const queries = window.WOODYZ_LOGIC.suggestMarketplaceQueries(state.product);
+  el.innerHTML = queries.length
+    ? queries.map(item => `<div class="query-chip"><span><small>${escapeHtml(item.label)}</small><strong>${escapeHtml(item.query)}</strong></span><div><a href="${escapeHtml(item.amazonUrl)}" target="_blank" rel="noopener">Amazon.in ↗</a><a href="${escapeHtml(item.flipkartUrl)}" target="_blank" rel="noopener">Flipkart ↗</a></div></div>`).join('')
+    : '<p class="muted">Enter a product name, product type, material, or use case to generate Amazon.in &amp; Flipkart search links.</p>';
+}
+async function checkLocalServer(quiet = false) {
+  const statusEl = document.getElementById('localServerStatus');
+  if (!statusEl) return null;
+  try {
+    const response = await fetch(`${LOCAL_SERVER_ORIGIN}/api/health`, { cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error('Unexpected response');
+    statusEl.textContent = `Connected · ${data.counts?.captures || 0} capture${data.counts?.captures === 1 ? '' : 's'} on disk`;
+    return data;
+  } catch {
+    statusEl.textContent = 'Offline · using browser IndexedDB only';
+    if (!quiet) showToast('Local server not running. Start it with: node server.js');
+    return null;
+  }
+}
+function renderServerInbox() {
+  const container = document.getElementById('serverInboxList');
+  if (!container) return;
+  if (!serverDbCache || !Array.isArray(serverDbCache.captures) || !serverDbCache.captures.length) {
+    container.innerHTML = serverDbCache ? '<p class="muted">Local server inbox is empty. Sync a batch from the extension.</p>' : '';
+    return;
+  }
+  const products = productCatalog.filter(product => !product.archived);
+  const corrections = serverDbCache.corrections || {};
+  container.innerHTML = serverDbCache.captures.slice().reverse().slice(0, 30).map((capture, idx) => {
+    const match = window.WOODYZ_LOGIC.autoCategorizeCapture(capture, products, corrections);
+    const badgeClass = match.status === 'auto_matched' ? 'tag-green' : match.status === 'needs_confirmation' ? 'tag-amber' : 'tag-observed';
+    const meta = [capture.marketplace, capture.price, capture.productIdentifier, match.suggestedCategory].filter(Boolean).join(' · ');
+    const matchLabel = match.matchedProductName
+      ? `${match.status === 'auto_matched' ? 'Auto-match' : 'Confirm'}: ${match.matchedProductName} (${match.confidence}%)`
+      : `Unassigned (${match.confidence}%)`;
+    return `<article class="sync-inbox-item">
+      <div class="sync-inbox-copy">
+        <span class="tag ${badgeClass}">${escapeHtml(matchLabel)}</span>
+        <strong>${escapeHtml(capture.title || 'Untitled capture')}</strong>
+        <small>${escapeHtml(meta)}${capture.reviews?.length ? ` · ${capture.reviews.length} reviews` : ''}</small>
+      </div>
+      <div class="sync-inbox-actions">
+        <button class="button button-outline" type="button" data-server-link="${escapeHtml(capture.key)}" data-target-product="${escapeHtml(match.matchedProductId || activeProductId || '')}">Link as competitor</button>
+        <button class="button button-outline" type="button" data-server-new-sku="${escapeHtml(capture.key)}">New SKU</button>
+        <button class="text-button" type="button" data-server-dismiss="${escapeHtml(capture.key)}">Dismiss</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+async function pullFromLocalServer() {
+  const health = await checkLocalServer(false);
+  if (!health) return;
+  try {
+    const response = await fetch(`${LOCAL_SERVER_ORIGIN}/api/db`, { cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok || !Array.isArray(data.captures)) throw new Error('Invalid DB payload');
+    serverDbCache = data;
+    renderServerInbox();
+    showToast(`Loaded ${data.captures.length} synced capture${data.captures.length === 1 ? '' : 's'} from local server.`);
+  } catch (error) {
+    showToast(`Could not pull from local server: ${error.message}`);
+  }
+}
+async function handleServerInboxAction(event) {
+  if (!serverDbCache) return;
+  const linkBtn = event.target.closest('[data-server-link]');
+  const newSkuBtn = event.target.closest('[data-server-new-sku]');
+  const dismissBtn = event.target.closest('[data-server-dismiss]');
+  const key = linkBtn?.dataset.serverLink || newSkuBtn?.dataset.serverNewSku || dismissBtn?.dataset.serverDismiss;
+  if (!key) return;
+  const capture = serverDbCache.captures.find(item => item.key === key);
+  if (!capture) return;
+
+  try {
+    if (linkBtn) {
+      const targetId = linkBtn.dataset.targetProduct || activeProductId;
+      if (targetId && targetId !== activeProductId) {
+        await openProduct(targetId);
+      }
+      await saveReferenceCapture({ ...capture, referenceType: 'competitor', captureKind: 'competitor' });
+      if (activeProductId && capture.key) {
+        serverDbCache.corrections = serverDbCache.corrections || {};
+        serverDbCache.corrections[capture.key.toLowerCase()] = activeProductId;
+        fetch(`${LOCAL_SERVER_ORIGIN}/api/corrections`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pattern: capture.key, productId: activeProductId })
+        }).catch(() => {});
+      }
+      renderResearch();
+      renderServerInbox();
+      showToast('Linked competitor capture to active SKU.');
+      return;
+    }
+    if (newSkuBtn) {
+      await createProductFromCapture(capture);
+      return;
+    }
+    if (dismissBtn) {
+      await fetch(`${LOCAL_SERVER_ORIGIN}/api/captures/remove`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keys: [key] })
+      });
+      serverDbCache.captures = serverDbCache.captures.filter(item => item.key !== key);
+      renderServerInbox();
+      checkLocalServer(true);
+    }
+  } catch (error) {
+    showToast(`Action failed: ${error.message}`);
+  }
+}
 function researchSourceText() { return state.research.sources.map(source => `${source.title || ''} ${source.text || ''}`).join(' ').toLowerCase(); }
 function renderResearchImage() { const preview = document.getElementById('productImagePreview'); if (!preview) return; if (state.research.imageData) { preview.classList.remove('hidden'); preview.innerHTML = `<img src="${state.research.imageData}" alt="Local product preview" /><button class="text-button" id="removeProductImage">Remove image</button>`; } else { preview.classList.add('hidden'); preview.innerHTML = ''; } }
 function renderResearch() {
@@ -791,66 +984,191 @@ function renderResearch() {
   renderResearchSignals();
   renderResearchRisks();
   renderResearchDraft();
+  renderSuggestedSearches();
+  renderServerInbox();
 }
 function extractResearchSignals() { const text = researchSourceText(); const phraseBank = ['small','larger than expected','smaller than expected','pieces','missing','broken','rough edges','smooth','durable','packaging','gift','easy to use','value for money','quality','size','paint','finish','instructions','age','wooden','montessori','learning','toddler','preschool']; const counts = phraseBank.map(phrase => ({ phrase, count: (text.match(new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g')) || []).length })).filter(x => x.count); const riskTerms = ['small','missing','broken','rough','packaging','size','paint','finish','instructions','disappointed','damaged']; state.research.signals = counts.sort((a,b)=>b.count-a.count).slice(0,10).map(x => ({ ...x, kind: riskTerms.includes(x.phrase) ? 'risk' : 'observed', source: state.research.sources.some(s => (s.text||'').toLowerCase().includes(x.phrase)) ? 'Captured evidence' : 'Observed phrase' })); state.research.risks = riskTerms.filter(term => text.includes(term)).map(term => ({ term, detail: term === 'size' || term === 'small' ? 'Make exact dimensions and scale visible before purchase.' : term === 'missing' ? 'State the complete component count and show it in an image.' : `Check packaging, finish and product description against this complaint pattern.` })); saveState(); renderResearch(); showToast('Signals extracted from saved evidence.'); }
 function renderResearchSignals() { const el = document.getElementById('researchSignals'); const items = state.research.signals || []; el.innerHTML = items.length ? items.map(item => `<div class="research-signal"><span class="signal-chip ${item.kind}">${item.kind === 'risk' ? 'RETURN RISK' : 'OBSERVED'}</span><div><strong>${escapeHtml(item.phrase)}</strong><p>${item.count} mention${item.count === 1 ? '' : 's'} in the saved text · ${escapeHtml(item.source)}</p></div></div>`).join('') : '<div class="empty-research">Add evidence and run extraction to see recurring language.</div>'; }
 function renderResearchRisks() { const el = document.getElementById('researchRisks'); const risks = state.research.risks || []; document.getElementById('riskSummary').textContent = risks.length ? `${risks.length} verify` : (state.research.signals?.length ? 'No obvious risk' : 'No scan yet'); document.getElementById('riskSummary').className = `tag ${risks.length ? 'tag-amber' : 'tag-green'}`; el.innerHTML = risks.length ? risks.map(r => `<div class="risk-item"><span>!</span><div><strong>${escapeHtml(r.term)}</strong><p>${escapeHtml(r.detail)}</p></div></div>`).join('') : '<div class="empty-research">No complaint pattern is currently flagged. Absence of a signal is not proof of safety.</div>'; }
-function renderResearchDraft() { const el = document.getElementById('researchDraftPreview'); const d = state.research.draft; el.innerHTML = d ? `<div class="draft-grid"><div><span class="eyebrow">TITLE</span><p>${escapeHtml(d.title)}</p></div><div><span class="eyebrow">BULLETS</span><p>${escapeHtml(d.bullets).replace(/\n/g,'<br>')}</p></div><div><span class="eyebrow">BACKEND TERMS</span><p>${escapeHtml(d.backend)}</p></div></div><button class="button button-outline" id="openGeneratedDraft">Open in Listing Lab →</button>` : '<div class="empty-research">Generate a draft after adding facts and evidence. It will be copied into Listing Lab for final checks.</div>'; }
+function renderResearchDraft() { const el = document.getElementById('researchDraftPreview'); const d = state.research.draft; el.innerHTML = d ? `<div class="draft-grid"><div><span class="eyebrow">TITLE</span><p>${escapeHtml(d.title)}</p></div><div><span class="eyebrow">BULLETS</span><p>${escapeHtml(d.bullets).replace(/\n/g,'<br>')}</p></div><div><span class="eyebrow">BACKEND TERMS</span><p>${escapeHtml(d.backend)}</p></div></div>${d.description ? `<div class="draft-desc"><span class="eyebrow">DESCRIPTION</span><p>${escapeHtml(d.description).replace(/\n/g,'<br>')}</p></div>` : ''}<button class="button button-outline" id="openGeneratedDraft">Open in Listing Lab →</button>` : '<div class="empty-research">Generate a draft after adding facts and evidence. It will be copied into Listing Lab for final checks.</div>'; }
 function captureResearchFacts() { state.product = { ...state.product, name: getValue('researchProductName') || state.product.name, marketplace: getValue('researchMarketplace') || state.product.marketplace, brand: getValue('researchBrand') || state.product.brand, category: getValue('researchCategory') || state.product.category, material: getValue('researchMaterial') || state.product.material, age: getValue('researchAge') || state.product.age, size: getValue('researchSize') || state.product.size, dimensions: getValue('researchDimensions') || state.product.dimensions, components: getValue('researchComponents') || state.product.components }; saveState(); }
-function generateResearchDraft() {
-  captureResearchFacts();
-  const p = state.product;
-  const words = (state.research.signals || []).filter(signal => signal.kind === 'observed').slice(0, 4).map(signal => signal.phrase);
-  const title = `${p.name} ${p.age ? `for ${p.age}` : ''} ${p.material || ''}`.replace(/\s+/g, ' ').trim().slice(0, 200);
-  const bullets = [
-    `PRODUCT — ${p.name || 'Add the verified product name before publishing.'}`,
-    `MATERIAL — ${p.material ? `Made from ${p.material}.` : 'Add verified material details before publishing.'}`,
-    `AGE GUIDANCE — ${p.age ? `For ${p.age}.` : 'Add verified age guidance before publishing.'}`,
-    `EXACT SIZE — ${p.dimensions || 'Add exact dimensions before publishing.'}`,
-    `IN THE BOX — ${p.components || 'Add the exact component count before publishing.'}`
+function scopedSourcesForActiveProduct() {
+  return (state.research.sources || []).map(source => ({
+    ...source,
+    productId: source.productId || activeProductId || ''
+  }));
+}
+function evidenceTagClass(tag) {
+  if (tag === 'Verified fact') return 'tag-green';
+  if (tag === 'Observed') return 'tag-observed';
+  if (tag === 'AI recommendation') return 'tag-ai';
+  return 'tag-amber';
+}
+function renderSuggestionsPanel() {
+  const strip = document.getElementById('whySuggestionsStrip');
+  const body = document.getElementById('reviewComparisonBody');
+  const applyButton = document.getElementById('applySelectedSuggestionsButton');
+  if (!strip || !body || !applyButton) return;
+  if (!currentSuggestions) {
+    strip.classList.add('hidden');
+    strip.innerHTML = '';
+    applyButton.disabled = true;
+    body.innerHTML = '<div class="empty-research">Click <b>Generate suggestions</b> (or <b>Improve listing with competitor evidence</b>) to compare your current copy against evidence-tagged suggestions.</div>';
+    return;
+  }
+  const s = currentSuggestions;
+  const why = s.why;
+  const objections = why.reviewObjections.map(item => `${item.label} (${item.count})`).join(', ');
+  strip.classList.remove('hidden');
+  strip.innerHTML = [
+    ['Linked captures', `${why.linkedSourceCount}`],
+    ['Missing Observed terms', why.missingTermsFound.length ? why.missingTermsFound.join(', ') : 'None found'],
+    ['Added to title', why.addedTitleTerms.length ? why.addedTitleTerms.join(', ') : 'None'],
+    ['Competitor brands stripped', why.brandsStripped.length ? why.brandsStripped.join(', ') : 'None'],
+    ['Banned claims stripped', why.bannedStripped.length ? why.bannedStripped.join(', ') : 'None'],
+    ['Duplicates removed', `${why.duplicatesRemoved}`],
+    ['Review objections addressed', objections || 'None detected']
+  ].map(([label, value]) => `<div class="why-chip"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+
+  const currentBullets = String(state.product.bullets || '').split('\n');
+  const rows = [
+    {
+      key: 'title',
+      label: 'Title',
+      tag: s.title.evidenceTag,
+      meta: `${s.title.length} / ${s.title.maxChars} chars · ${s.title.note}`,
+      current: state.product.title || '',
+      suggested: s.title.text
+    },
+    ...s.bullets.map((bullet, index) => ({
+      key: `bullet-${index}`,
+      label: `Bullet ${index + 1} · ${bullet.label}`,
+      tag: bullet.evidenceTag,
+      meta: bullet.verified ? 'Backed by saved Product Facts' : 'Unverified — confirm before publishing',
+      current: currentBullets[index] || '',
+      suggested: bullet.text
+    })),
+    {
+      key: 'description',
+      label: 'Description',
+      tag: s.description.evidenceTag,
+      meta: s.description.note,
+      current: state.product.description || '',
+      suggested: s.description.text
+    },
+    {
+      key: 'backend',
+      label: 'Backend Search Terms',
+      tag: s.backend.evidenceTag,
+      meta: `${s.backend.bytes} / ${s.backend.maxBytes} UTF-8 bytes · ${s.backend.note}`,
+      current: state.product.backend || '',
+      suggested: s.backend.text
+    }
   ];
-  const backend = [...new Set([p.name, ...words, p.age].filter(Boolean).join(' ').toLowerCase().split(/\s+/))].join(' ');
-  state.research.draft = { title, bullets: bullets.join('\n'), backend };
-  state.product.title = title;
-  state.product.bullets = bullets.join('\n');
-  state.product.backend = backend;
-  setValue('productNameInput', p.name);
-  if (['Amazon India', 'Flipkart', 'Both'].includes(p.marketplace)) setValue('marketplaceInput', p.marketplace);
-  setValue('brandInput', p.brand);
-  setValue('categoryInput', p.category);
-  setValue('materialInput', p.material);
-  setValue('ageInput', p.age);
-  setValue('sizeInput', p.size);
-  setValue('dimensionsInput', p.dimensions);
-  setValue('componentsInput', p.components);
-  setValue('titleInput', title);
-  setValue('bulletsInput', bullets.join('\n'));
-  setValue('descriptionInput', p.description);
-  setValue('backendInput', backend);
+
+  body.innerHTML = `<div class="review-row review-head"><span>Field</span><span>Current copy</span><span>Suggested draft</span><span>Action</span></div>${rows.map(row => `
+    <div class="review-row" data-review-key="${escapeHtml(row.key)}">
+      <div class="review-field">
+        <label class="review-select"><input type="checkbox" data-select-suggestion="${escapeHtml(row.key)}" /> <strong>${escapeHtml(row.label)}</strong></label>
+        <span class="tag ${evidenceTagClass(row.tag)}">${escapeHtml(row.tag)}</span>
+        <small>${escapeHtml(row.meta)}</small>
+      </div>
+      <div class="review-cell current-cell">${row.current ? escapeHtml(row.current).replace(/\n/g, '<br>') : '<span class="muted">Empty</span>'}</div>
+      <div class="review-cell suggested-cell">${row.suggested ? escapeHtml(row.suggested).replace(/\n/g, '<br>') : '<span class="muted">No unused Observed terms</span>'}</div>
+      <div class="review-action">
+        <button class="button button-outline" type="button" data-accept-suggestion="${escapeHtml(row.key)}" ${row.suggested ? '' : 'disabled'}>Accept</button>
+      </div>
+    </div>`).join('')}`;
+  applyButton.disabled = true;
+}
+function updateApplySelectedState() {
+  const applyButton = document.getElementById('applySelectedSuggestionsButton');
+  if (!applyButton) return;
+  const checked = document.querySelectorAll('#reviewComparisonBody [data-select-suggestion]:checked').length;
+  applyButton.disabled = checked === 0;
+}
+function applySuggestionKeys(keys) {
+  if (!currentSuggestions || !keys.length) return;
+  const bullets = String(state.product.bullets || '').split('\n');
+  let applied = 0;
+  for (const key of keys) {
+    if (key === 'title' && currentSuggestions.title.text) {
+      state.product.title = currentSuggestions.title.text;
+      applied += 1;
+    } else if (key === 'description' && currentSuggestions.description.text) {
+      state.product.description = currentSuggestions.description.text;
+      applied += 1;
+    } else if (key === 'backend') {
+      state.product.backend = currentSuggestions.backend.text;
+      applied += 1;
+    } else if (key.startsWith('bullet-')) {
+      const index = Number(key.slice('bullet-'.length));
+      const bullet = currentSuggestions.bullets[index];
+      if (bullet) {
+        while (bullets.length <= index) bullets.push('');
+        bullets[index] = bullet.text;
+        applied += 1;
+      }
+    }
+  }
+  if (!applied) return;
+  state.product.bullets = bullets.join('\n').trimEnd();
+  saveState();
+  fillForms();
+  renderListing();
+  renderOverview();
+  renderSuggestionsPanel();
+  showToast(`Applied ${applied} suggestion${applied === 1 ? '' : 's'} to Listing Lab.`);
+}
+function generateSuggestions(scrollToPanel = false) {
+  captureProduct();
+  const productForGenerator = {
+    ...state.product,
+    productId: activeProductId || state.product.productId || ''
+  };
+  currentSuggestions = window.WOODYZ_LOGIC.generateListingDraft(
+    productForGenerator,
+    scopedSourcesForActiveProduct(),
+    { titleMaxChars: titleGuideline(), backendMaxBytes: backendGuideline() }
+  );
+  state.research.draft = {
+    title: currentSuggestions.title.text,
+    bullets: currentSuggestions.bullets.map(bullet => bullet.text).join('\n'),
+    description: currentSuggestions.description.text,
+    backend: currentSuggestions.backend.text
+  };
   saveState();
   renderResearch();
-  renderListing();
-  showToast('Draft created from your product facts. Review it and verify observed competitor wording before publishing.');
+  renderSuggestionsPanel();
+  if (scrollToPanel) {
+    document.getElementById('reviewPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  showToast('Suggestions ready. Review each line and accept only what is verified.');
+}
+function generateResearchDraft() {
+  captureResearchFacts();
+  generateSuggestions(true);
+  navigate('listing');
 }
 function improveListing() {
   captureProduct();
   if (!state.research.sources.length) {
-    navigate('research');
-    showToast('Capture competitor pages with the extension first, then click Improve listing.');
+    generateSuggestions(true);
+    showToast('Generated a fact-based draft. Capture competitor pages for Observed keywords and review objections.');
     return;
   }
   extractResearchSignals();
-  generateResearchDraft();
+  generateSuggestions(true);
   navigate('listing');
 }
-function addResearchText() { const text = getValue('researchSourceText').trim(); if (!text) { showToast('Paste a review, competitor listing or extension capture first.'); return; } let source = { id: `src${Date.now()}`, type: 'Pasted evidence', title: text.slice(0, 42) + (text.length > 42 ? '…' : ''), marketplace: state.product.marketplace, text, capturedAt: new Date().toISOString() }; try { const parsed = JSON.parse(text); if (parsed && typeof parsed === 'object') source = { ...source, ...parsed, text: parsed.reviewText || parsed.description || parsed.text || text, type: 'Extension capture', capturedAt: parsed.capturedAt || new Date().toISOString() }; } catch (_) {} state.research.sources.push(source); setValue('researchSourceText',''); saveState(); renderResearch(); showToast('Evidence source saved locally.'); }
+function addResearchText() { const text = getValue('researchSourceText').trim(); if (!text) { showToast('Paste a review, competitor listing or extension capture first.'); return; } let source = { id: `src${Date.now()}`, ...(activeProductId ? { productId: activeProductId } : {}), type: 'Pasted evidence', title: text.slice(0, 42) + (text.length > 42 ? '…' : ''), marketplace: state.product.marketplace, text, capturedAt: new Date().toISOString() }; try { const parsed = JSON.parse(text); if (parsed && typeof parsed === 'object') source = { ...source, ...parsed, ...(activeProductId ? { productId: activeProductId } : {}), text: parsed.reviewText || parsed.description || parsed.text || text, type: 'Extension capture', capturedAt: parsed.capturedAt || new Date().toISOString() }; } catch (_) {} state.research.sources.push(source); setValue('researchSourceText',''); saveState(); renderResearch(); showToast('Evidence source saved locally.'); }
 function importProductImage(file) { if (!file) return; const reader = new FileReader(); reader.onload = () => { state.research.imageData = reader.result; saveState(); renderResearchImage(); showToast('Product image saved as a local preview.'); }; reader.readAsDataURL(file); }
 function clearResearch() { state.research = structuredClone(starterState.research); saveState(); renderResearch(); showToast('Research workspace cleared.'); }
 
 function addRule() { const title = window.prompt('Rule name (short and specific):'); if (!title) return; const text = window.prompt('What should WOODYZ remember?'); if (!text) return; const category = window.prompt('Category: Listing, Returns, Keywords or Economics', 'Listing') || 'Listing'; const evidence = window.prompt('Source or evidence note', 'My observation') || 'My observation'; state.rules.unshift({ id: `r${Date.now()}`, category: ['Listing','Returns','Keywords','Economics'].includes(category) ? category : 'Listing', title, text, evidence, confidence: 'Working rule' }); saveState(); renderRules(); showToast('Rule saved to your library.'); }
 function saveDaily() { const row = { date: getValue('dailyDateInput') || todayISO(), marketplace: getValue('dailyMarketplaceInput'), visits: safeNumber('dailyVisitsInput'), clicks: safeNumber('dailyClicksInput'), orders: safeNumber('dailyOrdersInput'), returns: safeNumber('dailyReturnsInput'), sales: safeNumber('dailySalesInput'), adSpend: safeNumber('dailyAdSpendInput'), notes: getValue('dailyNotesInput') }; if (!row.visits && !row.orders && !row.sales) { showToast('Add at least visits, orders or sales first.'); return; } state.daily = state.daily.filter(item => !(item.date === row.date && item.marketplace === row.marketplace)); state.daily.push(row); saveState(); renderDaily(); renderOverview(); showToast('Daily snapshot saved.'); setValue('dailyNotesInput', ''); }
 function saveExperiment() { const hypothesis = getValue('experimentHypothesis').trim(); const change = getValue('experimentChange').trim(); if (!hypothesis || !change) { showToast('Add a hypothesis and the change you will make.'); return; } const item = { id: `e${Date.now()}`, start: getValue('experimentStart') || todayISO(), review: getValue('experimentReview') || addDays(todayISO(), 7), hypothesis, change, success: getValue('experimentSuccess'), status: 'Planned', result: 'Review this after the observation period.' }; state.experiments.unshift(item); saveState(); renderWeekly(); document.getElementById('savedExperiment').classList.remove('hidden'); document.getElementById('savedExperiment').textContent = `Saved: ${item.success}. Come back on ${formatDate(item.review)} and record what changed.`; showToast('Next experiment saved.'); }
-function resetListing() { state.product = structuredClone(starterState.product); saveState(); fillForms(); renderAll(); showToast('Listing cleared.'); }
+function resetListing() { currentSuggestions = null; state.product = structuredClone(starterState.product); saveState(); fillForms(); renderAll(); renderSuggestionsPanel(); showToast('Listing cleared.'); }
 async function resetAll() {
   if (!window.confirm('Reset all WOODYZ data in this browser? This permanently removes the active IndexedDB data and the retained localStorage migration copy. Export and verify a backup first.')) return;
   const empty = structuredClone(starterState);
@@ -858,8 +1176,9 @@ async function resetAll() {
     await WOODYZ_DB.resetWorkspace(empty);
     state = empty;
     activeProductId = null;
+    currentSuggestions = null;
     productCatalog = [];
-    fillForms(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch();
+    fillForms(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch(); renderSuggestionsPanel();
     try {
       WOODYZ_DB.deleteLegacyCopies();
       showToast('Local workspace reset.');
@@ -899,6 +1218,7 @@ function bindEvents() {
         return;
       }
       activeProductId = await WOODYZ_DB.createProduct(product);
+      currentSuggestions = null;
       state = normalizeState({ ...structuredClone(starterState), product: { ...starterState.product, ...product, productId: activeProductId } });
       productDialog.close();
       event.target.reset();
@@ -907,6 +1227,7 @@ function bindEvents() {
       fillForms();
       renderAll();
       renderResearch();
+      renderSuggestionsPanel();
       navigate('listing');
     } catch (error) {
       showToast(`Could not create product: ${error.message}`);
@@ -917,7 +1238,27 @@ function bindEvents() {
     document.getElementById(id).addEventListener('input', renderProducts)
   );
   document.getElementById('showArchivedProducts').addEventListener('change', renderProducts);
-  document.querySelectorAll('#view-listing input, #view-listing textarea, #view-listing select').forEach(element => element.addEventListener('input', () => { captureProduct(); renderListing(); renderOverview(); }));
+  document.querySelectorAll('.editor-panel input, .editor-panel textarea, .editor-panel select').forEach(element => element.addEventListener('input', () => {
+    if (element.id === 'titleGuidelineInput' || element.id === 'backendGuidelineInput') {
+      renderListing();
+      if (currentSuggestions) generateSuggestions(false);
+      return;
+    }
+    captureProduct(); renderListing(); renderOverview();
+  }));
+  document.getElementById('generateSuggestionsButton').addEventListener('click', () => generateSuggestions(true));
+  document.getElementById('applySelectedSuggestionsButton').addEventListener('click', () => {
+    const keys = [...document.querySelectorAll('#reviewComparisonBody [data-select-suggestion]:checked')].map(input => input.dataset.selectSuggestion);
+    applySuggestionKeys(keys);
+  });
+  document.getElementById('reviewComparisonBody').addEventListener('change', event => {
+    if (event.target.matches('[data-select-suggestion]')) updateApplySelectedState();
+  });
+  document.getElementById('reviewComparisonBody').addEventListener('click', event => {
+    const button = event.target.closest('[data-accept-suggestion]');
+    if (!button) return;
+    applySuggestionKeys([button.dataset.acceptSuggestion]);
+  });
   document.querySelectorAll('#view-economics input').forEach(element => element.addEventListener('input', () => { captureEconomics(); renderEconomics(); }));
   document.querySelectorAll('#view-daily input, #view-daily textarea, #view-daily select').forEach(element => element.addEventListener('input', updateDailyPreview));
   document.getElementById('copyListingButton').addEventListener('click', copyListing); document.getElementById('improveListingButton').addEventListener('click', improveListing); document.getElementById('resetListingButton').addEventListener('click', resetListing); document.getElementById('exportButton').addEventListener('click', exportBackup); document.getElementById('resetAllButton').addEventListener('click', resetAll); document.getElementById('addRuleButton').addEventListener('click', addRule); document.getElementById('saveDailyButton').addEventListener('click', saveDaily); document.getElementById('saveExperimentButton').addEventListener('click', saveExperiment); document.getElementById('productImageInput').addEventListener('change', event => importProductImage(event.target.files[0])); document.getElementById('productImageDrop').addEventListener('dragover', event => { event.preventDefault(); }); document.getElementById('productImageDrop').addEventListener('drop', event => { event.preventDefault(); importProductImage(event.dataTransfer.files[0]); }); document.getElementById('importResearchTextButton').addEventListener('click', addResearchText); document.getElementById('analyzeResearchButton').addEventListener('click', extractResearchSignals); document.getElementById('generateDraftButton').addEventListener('click', generateResearchDraft); document.getElementById('clearResearchButton').addEventListener('click', clearResearch); document.getElementById('showExtensionHelp').addEventListener('click', () => showToast('Open a competitor page in Amazon or Flipkart, then choose Save as competitor reference in the extension.')); document.getElementById('captureList').addEventListener('click', event => { const button = event.target.closest('[data-remove-source]'); if (!button) return; state.research.sources.splice(Number(button.dataset.removeSource), 1); saveState(); renderResearch(); }); document.getElementById('researchDraftPreview').addEventListener('click', event => { if (event.target.closest('#openGeneratedDraft')) navigate('listing'); }); document.getElementById('productImagePreview').addEventListener('click', event => { if (event.target.closest('#removeProductImage')) { state.research.imageData = ''; saveState(); renderResearchImage(); } }); document.querySelectorAll('#view-research input, #view-research select').forEach(element => element.addEventListener('change', captureResearchFacts));
@@ -928,10 +1269,19 @@ function bindEvents() {
       if (capture) useProductCapture(capture);
       return;
     }
+    const createSkuButton = event.target.closest('[data-create-sku-capture]');
+    if (createSkuButton) {
+      const capture = state.research.productCaptures[Number(createSkuButton.dataset.createSkuCapture)];
+      if (capture) createProductFromCapture(capture).catch(error => showToast(`Could not create SKU: ${error.message}`));
+      return;
+    }
     const removeButton = event.target.closest('[data-remove-product-capture]');
     if (!removeButton) return;
     state.research.productCaptures.splice(Number(removeButton.dataset.removeProductCapture), 1); saveState(); renderProductCapture();
   });
+  document.getElementById('checkLocalServerButton')?.addEventListener('click', () => checkLocalServer(false));
+  document.getElementById('pullServerCapturesButton')?.addEventListener('click', pullFromLocalServer);
+  document.getElementById('serverInboxList')?.addEventListener('click', handleServerInboxAction);
   document.getElementById('backupImportInput').addEventListener('change', () => {
     pendingRestore = null;
     document.getElementById('backupRestorePreview').classList.add('hidden');
@@ -957,7 +1307,7 @@ async function initializeApp() {
   try {
     state = await loadState();
     document.getElementById('topbarDate').textContent = fullDate(todayISO());
-    fillForms(); bindEvents(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch(); renderBackupHistory(); await importCaptureFromHash();
+    fillForms(); bindEvents(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch(); renderBackupHistory(); checkLocalServer(true); await importCaptureFromHash();
   } catch (error) {
     showStorageGate(error.message || 'WOODYZ could not open its local database. Your existing data was not changed.');
   }

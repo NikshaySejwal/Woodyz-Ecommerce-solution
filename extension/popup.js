@@ -1,9 +1,12 @@
 const DEFAULT_APP_URL = 'https://nikshaysejwal.github.io/Woodyz-Ecommerce-solution/';
+const DEFAULT_LOCAL_SERVER_URL = 'http://127.0.0.1:4173';
 const LEGACY_DEFAULT_APP_URL = 'http://localhost:4173/index.html';
 const $ = id => document.getElementById(id);
 let lastCapture = null;
+let lastBatch = [];
 let hasStoredCapture = false;
 let busy = false;
+let stopRequested = false;
 let configuredAppUrl = DEFAULT_APP_URL;
 
 function status(message, error = false) {
@@ -95,11 +98,14 @@ function validateCapture(capture) {
 
 function updateControls() {
   const hasSourceTab = Boolean($('sourceTab').value);
-  for (const id of ['collectProduct', 'collectReference', 'collectVisible']) {
-    $(id).disabled = busy || !hasSourceTab;
+  for (const id of ['collectProduct', 'collectReference', 'collectVisible', 'autoScrollCollect']) {
+    const el = $(id);
+    if (el) el.disabled = busy || !hasSourceTab;
   }
   $('refreshTabs').disabled = busy;
   $('sendCapture').disabled = busy || !lastCapture;
+  const syncEl = $('syncServer');
+  if (syncEl) syncEl.disabled = busy || (!lastCapture && !lastBatch.length);
 }
 
 async function refreshTabs(announce = true) {
@@ -234,6 +240,21 @@ async function scrapeCurrentTab(mode) {
       const rating = text('#acrPopover,[data-testid="rating"],.rating,[itemprop="ratingValue"]')
         || document.querySelector('meta[itemprop="ratingValue"]')?.content
         || '';
+      const reviewNodes = [
+        ...document.querySelectorAll('#cm-cr-dp-review-list [data-hook="review"],[data-hook="review"],div.t-ZTKy,div.ZmyHeo,div._6K-7Co')
+      ];
+      const reviews = reviewNodes.slice(0, 15).map(node => {
+        const bodyText = clean(
+          node.querySelector('[data-hook="review-body"],.review-text-content,.ZmyHeo,.t-ZTKy')?.innerText
+          || node.innerText
+        );
+        const ratingText = clean(
+          node.querySelector('[data-hook="review-star-rating"],[data-hook="cmps-review-star-rating"],.XQDdHH,._3LWZlK')?.innerText
+        );
+        const ratingMatch = ratingText.match(/(\d+(?:\.\d+)?)/);
+        return bodyText ? { text: bodyText.slice(0, 800), rating: ratingMatch ? Number(ratingMatch[1]) : 0 } : null;
+      }).filter(Boolean);
+      const reviewText = reviews.map(item => item.text).join('\n').slice(0, 6000);
       const pageUrl = new URL(location.href);
       const amazonId = pageUrl.pathname.match(/\/(?:dp|gp\/(?:product|aw\/d))\/([a-z0-9]{10})(?:[/?]|$)/i)?.[1];
       const flipkartPid = pageUrl.searchParams.get('pid');
@@ -284,6 +305,8 @@ async function scrapeCurrentTab(mode) {
         identifierType,
         rating: rating.trim(),
         reviewCount: text('#acrCustomerReviewText,[data-testid="review-count"],.review-count'),
+        reviews,
+        reviewText,
         images,
         pageText: body.slice(0, 12000),
         sourceUrl: location.href,
@@ -369,6 +392,7 @@ function renderCapture(capture) {
         capture.productIdentifier && `${capture.identifierType}: ${capture.productIdentifier}`,
         capture.rating && `Rating: ${capture.rating}`,
         capture.reviewCount && `Reviews: ${capture.reviewCount}`,
+        Array.isArray(capture.reviews) && capture.reviews.length && `Extracted reviews: ${capture.reviews.length}`,
         capture.missingFields?.length && `Not found: ${capture.missingFields.join(', ')}`
       ].filter(Boolean).join(' · ');
   const lines = isSearch
@@ -474,13 +498,145 @@ async function sendCaptureToApp() {
   }
 }
 
+async function scrapeAutoScrollResults() {
+  const tab = await getSelectedTab();
+  const marketplace = marketplaceForUrl(tab.url);
+  stopRequested = false;
+  const stopBtn = $('stopAutoScroll');
+  if (stopBtn) stopBtn.classList.remove('hidden');
+
+  const collected = new Map();
+  let noChange = 0;
+  let lastSize = 0;
+  const MAX_SCROLLS = 10;
+
+  try {
+    for (let step = 1; step <= MAX_SCROLLS; step += 1) {
+      if (stopRequested) break;
+      const response = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+          const anchors = [...document.querySelectorAll('a[href*="/dp/"],a[href*="/gp/product/"],a[href*="/p/"]')];
+          const items = [];
+          for (const anchor of anchors) {
+            const url = anchor.href;
+            const card = anchor.closest('[data-asin],[data-id],.s-result-item,._1AtVbE,._75nlfW,.cPHDOP') || anchor.parentElement;
+            const title = clean(
+              card?.querySelector('h2 a span,h2,.KzDlHZ,.wjcEIp,.IRpwTa,.syl9yP')?.innerText
+              || anchor.getAttribute('aria-label')
+              || anchor.innerText
+            );
+            if (!title || title.length < 4 || !url) continue;
+            const price = clean(card?.querySelector('.a-price:not(.a-text-price) .a-offscreen,.Nx9bqj,._30jeq3')?.innerText || '');
+            const rating = clean(card?.querySelector('.a-icon-alt,.XQDdHH,._3LWZlK')?.innerText || '');
+            const brand = clean(card?.querySelector('.a-size-base-plus.a-color-base,.syl9yP,h2 .a-size-base')?.innerText || '');
+            const asin = card?.getAttribute('data-asin') || url.match(/\/(?:dp|gp\/product)\/([a-z0-9]{10})(?:[/?]|$)/i)?.[1] || '';
+            let pid = '';
+            try { pid = new URL(url).searchParams.get('pid') || ''; } catch {}
+            items.push({
+              title: title.slice(0, 260),
+              sourceUrl: url,
+              price,
+              rating,
+              brand: brand && brand.length < 40 && !title.startsWith(brand) ? brand : '',
+              productIdentifier: (asin || pid).toUpperCase()
+            });
+          }
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+          return items;
+        }
+      });
+
+      const batch = Array.isArray(response[0]?.result) ? response[0].result : [];
+      for (const item of batch) {
+        let dedupeKey = item.productIdentifier
+          ? `${marketplace}|${item.productIdentifier}`
+          : item.sourceUrl.split('#')[0].split('?')[0];
+        if (!collected.has(dedupeKey)) {
+          collected.set(dedupeKey, {
+            ...item,
+            captureKind: 'competitor',
+            referenceType: 'competitor',
+            marketplace,
+            capturedAt: new Date().toISOString()
+          });
+        }
+      }
+      status(`Scroll ${step}/${MAX_SCROLLS}: collected ${collected.size} unique listing${collected.size === 1 ? '' : 's'}…`);
+      if (collected.size === lastSize) {
+        noChange += 1;
+        if (noChange >= 3) break;
+      } else {
+        noChange = 0;
+        lastSize = collected.size;
+      }
+      if (step < MAX_SCROLLS && !stopRequested) {
+        await new Promise(resolve => setTimeout(resolve, 1200));
+      }
+    }
+  } finally {
+    if (stopBtn) stopBtn.classList.add('hidden');
+  }
+
+  const items = [...collected.values()];
+  if (!items.length) {
+    throw new Error('No product links found while scrolling. Open an Amazon.in/Flipkart search or storefront page.');
+  }
+  lastBatch = items;
+  await new Promise(resolve => chrome.storage.local.set({ lastBatch: items }, resolve));
+  return {
+    captureKind: 'search-results',
+    referenceType: 'competitor',
+    marketplace,
+    title: `${items.length} auto-scrolled listings`,
+    results: items.slice(0, 50).map(item => ({ title: item.title, url: item.sourceUrl, brand: item.brand, price: item.price })),
+    sourceUrl: tab.url,
+    capturedAt: new Date().toISOString(),
+    text: items.slice(0, 50).map(item => item.title).join('\n')
+  };
+}
+
+function parseLocalServerUrl(value) {
+  const url = new URL(value || DEFAULT_LOCAL_SERVER_URL);
+  if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    throw new Error('Local server URL must be http://127.0.0.1 or http://localhost.');
+  }
+  return url.origin;
+}
+
+async function syncBatchToLocalServer() {
+  const items = lastBatch.length ? lastBatch : (lastCapture ? [lastCapture] : []);
+  if (!items.length || busy) return;
+  busy = true;
+  updateControls();
+  try {
+    const serverOrigin = parseLocalServerUrl($('localServerUrl')?.value.trim());
+    const response = await fetch(`${serverOrigin}/api/sync/batch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || `HTTP ${response.status}`);
+    status(`Synced to local server: ${result.imported} new, ${result.upgraded} upgraded, ${result.skipped} duplicates skipped (${result.total} total).`);
+  } catch (error) {
+    status(`Local server sync failed: ${error.message}. Start node server.js and retry.`, true);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+}
+
 async function initialize() {
   const saved = await new Promise((resolve, reject) => {
-    chrome.storage.local.get({ appUrl: DEFAULT_APP_URL, lastCapture: null }, value => {
+    chrome.storage.local.get({ appUrl: DEFAULT_APP_URL, lastCapture: null, lastBatch: [], localServerUrl: DEFAULT_LOCAL_SERVER_URL }, value => {
       if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
       else resolve(value);
     });
   });
+  if ($('localServerUrl')) $('localServerUrl').value = saved.localServerUrl || DEFAULT_LOCAL_SERVER_URL;
+  if (Array.isArray(saved.lastBatch)) lastBatch = saved.lastBatch;
   const savedUrl = String(saved.appUrl || '').trim();
   let shouldUseDefault = !savedUrl || savedUrl === LEGACY_DEFAULT_APP_URL;
   try {
@@ -533,9 +689,21 @@ $('appUrl').addEventListener('change', () => {
     status(error.message, true);
   }
 });
-$('collectProduct').addEventListener('click', () => runCapture(() => scrapeCurrentTab('product')));
-$('collectReference').addEventListener('click', () => runCapture(() => scrapeCurrentTab('reference')));
-$('collectVisible').addEventListener('click', () => runCapture(scrapeVisibleResults));
+$('collectProduct').addEventListener('click', () => { lastBatch = []; chrome.storage.local.set({ lastBatch: [] }); runCapture(() => scrapeCurrentTab('product')); });
+$('collectReference').addEventListener('click', () => { lastBatch = []; chrome.storage.local.set({ lastBatch: [] }); runCapture(() => scrapeCurrentTab('reference')); });
+$('collectVisible').addEventListener('click', () => { lastBatch = []; chrome.storage.local.set({ lastBatch: [] }); runCapture(scrapeVisibleResults); });
+$('autoScrollCollect')?.addEventListener('click', () => runCapture(scrapeAutoScrollResults));
+$('stopAutoScroll')?.addEventListener('click', () => { stopRequested = true; status('Stopping after current scroll step…'); });
+$('syncServer')?.addEventListener('click', syncBatchToLocalServer);
+$('localServerUrl')?.addEventListener('change', () => {
+  try {
+    const origin = parseLocalServerUrl($('localServerUrl').value.trim());
+    $('localServerUrl').value = origin;
+    chrome.storage.local.set({ localServerUrl: origin }, () => status('Local server URL saved.'));
+  } catch (error) {
+    status(error.message, true);
+  }
+});
 $('sendCapture').addEventListener('click', sendCaptureToApp);
 
 initialize().catch(error => status(error.message || 'Could not initialize the extension.', true));
