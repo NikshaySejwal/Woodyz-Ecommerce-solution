@@ -44,8 +44,8 @@
           <div class="topbar-date" id="topbarDate"></div>
         </div>
         <div class="top-actions">
-          <button class="button button-quiet" id="exportTopButton">↓ Export</button>
-          <label class="button button-quiet file-button">↑ Import<input type="file" id="importInput" accept="application/json" hidden /></label>
+          <button class="button button-quiet" data-view="backup">↓ Backup</button>
+          <button class="button button-quiet" data-view="backup">↑ Restore</button>
           <button class="button button-primary" data-view="listing">Improve a listing <span>↗</span></button>
         </div>
       </header>
@@ -107,7 +107,7 @@
         <div class="listing-layout">
           <div class="panel editor-panel">
             <div class="panel-header"><div><div class="eyebrow">PRODUCT FACTS</div><h3>What are you actually selling?</h3></div><span class="source-label">You control the source</span></div>
-            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="field-grid two-col"><label class="field"><span>Product name</span><input id="productNameInput" type="text" /></label><label class="field"><span>Marketplace</span><select id="marketplaceInput"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="brandInput" type="text" /></label><label class="field"><span>Category</span><input id="categoryInput" type="text" /></label><label class="field"><span>Material</span><input id="materialInput" type="text" /></label><label class="field"><span>Age suitability</span><input id="ageInput" type="text" /></label><label class="field"><span>Size / variant</span><input id="sizeInput" type="text" /></label><label class="field"><span>Exact dimensions</span><input id="dimensionsInput" type="text" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>Component count</span><input id="componentsInput" type="text" placeholder="e.g. 1 board + 6 pieces" /></label></div>
             <div class="divider"></div>
             <div class="panel-header editor-subhead"><div><div class="eyebrow">LISTING DRAFT</div><h3>Say it so nobody has to guess.</h3></div><span class="character-note" id="titleCount">0 / 200</span></div>
             <label class="field"><span>Title <small>Put the product, use case and differentiator first.</small></span><input id="titleInput" type="text" maxlength="200" /></label>
@@ -131,7 +131,7 @@
           <div class="panel research-product-panel"><div class="panel-header"><div><div class="eyebrow">01 / YOUR PRODUCT</div><h3>Start with what is real</h3></div><span class="source-label">Stored in this browser</span></div>
             <label class="upload-drop" id="productImageDrop"><input type="file" id="productImageInput" accept="image/*" hidden /><span class="upload-icon">↑</span><strong>Drop a product image or choose one</strong><small>Local preview only. Nothing is uploaded.</small></label>
             <div id="productImagePreview" class="product-image-preview hidden"></div>
-            <div class="field-grid two-col research-facts"><label class="field"><span>Product name</span><input id="researchProductName" placeholder="e.g. Wooden shape sorter" /></label><label class="field"><span>Marketplace</span><select id="researchMarketplace"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Material / finish</span><input id="researchMaterial" placeholder="Only what you can verify" /></label><label class="field"><span>Age / use case</span><input id="researchAge" placeholder="e.g. 3+ years, preschool" /></label><label class="field"><span>Exact dimensions</span><input id="researchDimensions" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>What is in the box?</span><input id="researchComponents" placeholder="e.g. 1 board + 6 pieces" /></label></div>
+            <div class="field-grid two-col research-facts"><label class="field"><span>Product name</span><input id="researchProductName" placeholder="e.g. Wooden shape sorter" /></label><label class="field"><span>Marketplace</span><select id="researchMarketplace"><option value="">Select marketplace</option><option>Amazon India</option><option>Flipkart</option><option>Both</option></select></label><label class="field"><span>Brand</span><input id="researchBrand" /></label><label class="field"><span>Category</span><input id="researchCategory" /></label><label class="field"><span>Material / finish</span><input id="researchMaterial" placeholder="Only what you can verify" /></label><label class="field"><span>Age / use case</span><input id="researchAge" placeholder="e.g. 3+ years, preschool" /></label><label class="field"><span>Size / variant</span><input id="researchSize" /></label><label class="field"><span>Exact dimensions</span><input id="researchDimensions" placeholder="e.g. 28 × 20 × 3 cm" /></label><label class="field"><span>What is in the box?</span><input id="researchComponents" placeholder="e.g. 1 board + 6 pieces" /></label></div>
             <div class="research-note"><span>◎</span><p>Drafts will not invent a feature from a competitor capture. Verify every generated line against the product in hand.</p></div>
           </div>
           <div class="panel competitor-panel"><div class="panel-header"><div><div class="eyebrow">02 / COMPETITOR REFERENCES</div><h3>Capture the market you can see</h3></div><span class="tag tag-amber" id="captureCount">0 saved</span></div>
@@ -175,8 +175,41 @@
       </section>
 
       <section class="view" id="view-backup" data-title="Backup & setup">
-        <div class="page-heading"><div><div class="eyebrow green-text">SETUP</div><h1>Your data stays <em>with you.</em></h1><p>WOODYZ stores records in this browser’s local storage; it has no server or cross-device sync. Export a backup before changing browsers or devices.</p></div><span class="local-stamp">BROWSER STORAGE</span></div>
-        <div class="backup-grid"><div class="panel backup-card primary-backup"><div class="backup-icon">↕</div><div><div class="eyebrow">BACKUP / MOVE</div><h3>Export your workspace</h3><p>Download a JSON copy of listings, product and competitor captures, rules, daily observations and experiments. Keep a dated backup before changing browsers or devices.</p><button class="button button-primary" id="exportButton">Download JSON backup</button></div></div><div class="panel backup-card"><div class="backup-icon">↑</div><div><div class="eyebrow">RESTORE</div><h3>Import a workspace</h3><p>Bring a previous JSON backup into this browser. Import replaces the current local workspace.</p><label class="button button-outline file-button">Choose JSON file<input type="file" id="backupImportInput" accept="application/json" hidden /></label></div></div></div>
+        <div class="page-heading"><div><div class="eyebrow green-text">SETUP</div><h1>Your data stays <em>with you.</em></h1><p>WOODYZ stores records in this browser’s IndexedDB. Encrypted backups move data between your devices; there is no server or sync.</p></div><span class="local-stamp">INDEXEDDB · LOCAL</span></div>
+        <div class="backup-grid">
+          <div class="panel backup-card primary-backup">
+            <div class="backup-icon">↕</div>
+            <div>
+              <div class="eyebrow">BACKUP / MOVE</div><h3>Export an encrypted backup</h3>
+              <p>Every export includes all local database stores and downloads as a new timestamped file. Use a unique passphrase of at least 12 characters; WOODYZ never saves it.</p>
+              <label class="field"><span>Backup passphrase</span><input id="backupExportPassword" type="password" autocomplete="new-password" /></label>
+              <label class="field"><span>Confirm passphrase</span><input id="backupExportPasswordConfirm" type="password" autocomplete="new-password" /></label>
+              <button class="button button-primary" id="exportButton" type="button">Encrypt and download</button>
+              <p id="backupExportStatus" class="backup-status" role="status" aria-live="polite"></p>
+              <div class="backup-history"><strong>Recent export history</strong><div id="backupHistoryList"><p class="muted">No encrypted backups exported yet.</p></div></div>
+            </div>
+          </div>
+          <div class="panel backup-card">
+            <div class="backup-icon">↑</div>
+            <div>
+              <div class="eyebrow">RESTORE</div><h3>Preview before restoring</h3>
+              <p>Choose an encrypted WOODYZ backup. A previous unencrypted WOODYZ JSON export is also accepted for one-time migration and is clearly flagged.</p>
+              <label class="button button-outline file-button">Choose backup file<input type="file" id="backupImportInput" accept=".json,application/json" hidden /></label>
+              <label class="field"><span>Backup passphrase</span><input id="backupRestorePassword" type="password" autocomplete="current-password" /></label>
+              <button class="button button-dark" id="previewBackupButton" type="button">Decrypt and preview</button>
+              <p id="backupRestoreStatus" class="backup-status" role="status" aria-live="polite"></p>
+              <div id="backupRestorePreview" class="restore-preview hidden">
+                <strong>Restore preview</strong>
+                <p id="backupPreviewMetadata"></p>
+                <div id="backupRestoreSummary" class="restore-preview-summary"></div>
+                <p class="restore-policy">Merge policy: identical records are skipped; conflicting IDs keep the current record. New records are added.</p>
+                <label id="legacyBackupWarning" class="legacy-backup-warning hidden"><input id="legacyBackupAck" type="checkbox" /> I understand this legacy file is unencrypted and should only be used for a one-time local migration.</label>
+                <label class="restore-confirm"><input id="confirmBackupRestore" type="checkbox" /> I reviewed the preview and want to restore the new records.</label>
+                <button class="button button-primary" id="restoreBackupButton" type="button" disabled>Restore backup</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="setup-columns"><div class="panel"><div class="eyebrow">WHAT THIS APP DOES</div><h3>Good for the first 30 SKUs</h3><p>Listing drafts, return-prevention checks, editable contribution estimates, manual report notes and a weekly improvement habit.</p><div class="setup-check"><span>✓</span> No login or recurring subscription</div><div class="setup-check"><span>✓</span> Works without marketplace API access</div><div class="setup-check"><span>✓</span> Evidence and confidence stay visible</div></div><div class="panel"><div class="eyebrow">WHAT IT DOES NOT DO</div><h3>Keep the account safe</h3><p>No password collection, no CAPTCHA bypass, no background scraping, no auto-publishing and no claim that a keyword estimate is real search volume.</p><div class="setup-warning"><span>!</span><div><strong>Chrome helper, later</strong><p>A future extension can assist with user-triggered copy/fill, but the user must remain in control and marketplace rules still apply.</p></div></div></div></div>
         <div class="danger-zone panel"><div><div class="eyebrow">LOCAL RESET</div><h3>Start over with a clean workspace</h3><p>This only clears this browser’s WOODYZ data. Export first if you may want it later.</p></div><button class="button button-danger" id="resetAllButton">Reset local data</button></div>
       </section>
@@ -184,7 +217,16 @@
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </main>
   </div>
+  <section id="storageGate" class="storage-gate hidden" role="alert" aria-live="assertive">
+    <div class="storage-gate-card">
+      <div class="eyebrow">LOCAL DATA PROTECTION</div>
+      <h1>WOODYZ paused before opening.</h1>
+      <p id="storageGateMessage"></p>
+      <button id="storageGateReload" class="button button-primary" type="button">Reload when ready</button>
+    </div>
+  </section>
   <script src="database.js"></script>
+  <script src="backup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

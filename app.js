@@ -57,7 +57,7 @@ const legacyStarterState = {
 
 const starterState = {
   version: 3,
-  product: { name: '', marketplace: '', material: '', age: '', dimensions: '', components: '', title: '', bullets: '', description: '', backend: '' },
+  product: { name: '', marketplace: '', brand: '', category: '', material: '', age: '', size: '', dimensions: '', components: '', title: '', bullets: '', description: '', backend: '' },
   economics: { price: 0, gst: 0, cost: 0, packaging: 0, feeRate: 0, fixedFee: 0, shipping: 0, ad: 0, returnRate: 0, returnCost: 0 },
   rules: [],
   daily: [],
@@ -74,7 +74,10 @@ function sourceKey(source) {
     url.hash = '';
     if (source.captureKind !== 'search-results') url.search = '';
     url.pathname = url.pathname.replace(/\/+$/, '');
-    return `${marketplace}|${url.origin.toLowerCase()}${url.pathname}${url.search}`;
+    const variant = source.marketplace === 'Flipkart' && source.productIdentifier
+      ? `|${String(source.productIdentifier).trim().toLowerCase()}`
+      : '';
+    return `${marketplace}|${url.origin.toLowerCase()}${url.pathname}${url.search}${variant}`;
   } catch (error) {
     return `${marketplace}|${title}`;
   }
@@ -105,33 +108,110 @@ function removeLegacyDemo(state) {
   return state;
 }
 
-function loadState() {
-  try {
-    const saved = WOODYZ_DB.get('workspace') || WOODYZ_DB.getKey(STORAGE_KEY) || WOODYZ_DB.getKey('woodyz-listing-lab-v1');
-    if (!saved || ![1, 2, 3].includes(saved.version)) return structuredClone(starterState);
-    let state = { ...structuredClone(starterState), ...saved, version: 3, product: { ...starterState.product, ...(saved.product || {}) }, economics: { ...starterState.economics, ...(saved.economics || {}) }, rules: saved.rules || [], daily: saved.daily || [], experiments: saved.experiments || [], research: { ...structuredClone(starterState.research), ...(saved.research || {}), productCaptures: Array.isArray(saved.research?.productCaptures) ? saved.research.productCaptures : (saved.research?.productCapture ? [saved.research.productCapture] : []), sources: Array.isArray(saved.research?.sources) ? saved.research.sources : [] } };
-    if (saved.version < 3) state = removeLegacyDemo(state);
-    state.research.sources = dedupeCaptures(state.research.sources);
-    if (saved.version < 3) WOODYZ_DB.put('workspace', state);
-    return state;
-  } catch (error) { return structuredClone(starterState); }
+function normalizeState(saved) {
+  if (!saved) return structuredClone(starterState);
+  if (![1, 2, 3].includes(saved.version)) {
+    throw new Error(`Unsupported saved workspace version: ${saved.version ?? 'missing'}. The original data was left unchanged.`);
+  }
+  let normalized = {
+    ...structuredClone(starterState),
+    ...saved,
+    version: 3,
+    product: { ...starterState.product, ...(saved.product || {}) },
+    economics: { ...starterState.economics, ...(saved.economics || {}) },
+    rules: Array.isArray(saved.rules) ? saved.rules : [],
+    daily: Array.isArray(saved.daily) ? saved.daily : [],
+    experiments: Array.isArray(saved.experiments) ? saved.experiments : [],
+    research: {
+      ...structuredClone(starterState.research),
+      ...(saved.research || {}),
+      productCaptures: Array.isArray(saved.research?.productCaptures)
+        ? saved.research.productCaptures
+        : (saved.research?.productCapture ? [saved.research.productCapture] : []),
+      sources: Array.isArray(saved.research?.sources) ? saved.research.sources : []
+    }
+  };
+  if (saved.version < 3) normalized = removeLegacyDemo(normalized);
+  normalized.research.sources = dedupeCaptures(normalized.research.sources);
+  return normalized;
 }
-let state = loadState();
 
-function saveState() { WOODYZ_DB.put('workspace', state); }
+function readLegacyState() {
+  for (const key of ['woodyz-db:workspace', STORAGE_KEY, 'woodyz-listing-lab-v1']) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) continue;
+    let saved;
+    try {
+      saved = JSON.parse(raw);
+    } catch {
+      throw new Error(`Saved data in “${key}” is not valid JSON. It was left unchanged; restore from your verified backup before continuing.`);
+    }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+      throw new Error(`Saved data in “${key}” has an invalid structure. It was left unchanged.`);
+    }
+    return saved;
+  }
+  return null;
+}
+
+async function loadState() {
+  const inspected = await WOODYZ_DB.inspect();
+  if (inspected.status === 'active') return normalizeState(inspected.workspace);
+  const legacy = readLegacyState();
+
+  if (inspected.status === 'prepared') {
+    if (legacy && !inspected.migration.backupConfirmed) {
+      throw new Error('The prepared migration has no verified-backup confirmation. The original data was not changed.');
+    }
+    if (!legacy && inspected.migration.sourceVersion !== 0) {
+      throw new Error('A migration was prepared but the original browser data is missing. The prepared database and original data were not changed.');
+    }
+    const expected = legacy ? normalizeState(legacy) : structuredClone(starterState);
+    if (!WOODYZ_DB.matches(inspected.workspace, expected)) {
+      throw new Error('Migration validation did not match the original data. The original data was retained and the new database was not activated.');
+    }
+    await WOODYZ_DB.activateMigration();
+    return expected;
+  }
+
+  if (inspected.status !== 'uninitialized') {
+    throw new Error(`Unknown local database migration status: ${inspected.status || 'missing'}.`);
+  }
+
+  const hasLegacyData = Boolean(legacy);
+  if (hasLegacyData && !window.confirm('Before migrating this device, confirm that you exported and verified an untouched backup. Migration copies the browser data into IndexedDB and keeps the original localStorage copy. Continue?')) {
+    throw new Error('Migration paused. Your existing browser data was not changed. Reload WOODYZ when you are ready to continue.');
+  }
+
+  const expected = normalizeState(legacy);
+  await WOODYZ_DB.prepareMigration(expected, legacy?.version ?? 0, hasLegacyData);
+  const prepared = await WOODYZ_DB.inspect();
+  if (!WOODYZ_DB.matches(prepared.workspace, expected)) {
+    throw new Error('Migration validation did not match the source data. The original data was retained and the new database was not activated.');
+  }
+  await WOODYZ_DB.activateMigration();
+  return expected;
+}
+let state = structuredClone(starterState);
+
+function saveState() {
+  const operation = WOODYZ_DB.saveWorkspace(state);
+  operation.catch(error => showToast(`Could not save your data: ${error.message}`));
+  return operation;
+}
 function showToast(message) { const toast = document.getElementById('toast'); toast.textContent = message; toast.classList.add('show'); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => toast.classList.remove('show'), 2600); }
 function setValue(id, value) { const element = document.getElementById(id); if (element) element.value = value ?? ''; }
 function getValue(id) { return document.getElementById(id)?.value || ''; }
-function navigate(view) { document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`)); document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view && button.classList.contains('nav-item'))); const current = document.querySelector(`#view-${view}`); document.getElementById('breadcrumbCurrent').textContent = current?.dataset.title || view; window.scrollTo({ top: 0, behavior: 'smooth' }); if (view === 'economics') renderEconomics(); if (view === 'weekly') renderWeekly(); if (view === 'research') renderResearch(); }
+function navigate(view) { document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`)); document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view && button.classList.contains('nav-item'))); const current = document.querySelector(`#view-${view}`); document.getElementById('breadcrumbCurrent').textContent = current?.dataset.title || view; window.scrollTo({ top: 0, behavior: 'smooth' }); if (view === 'economics') renderEconomics(); if (view === 'weekly') renderWeekly(); if (view === 'research') renderResearch(); if (view === 'backup') renderBackupHistory(); }
 function formatDate(dateString) { if (!dateString) return '—'; return new Date(`${dateString}T12:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }); }
 function fullDate(dateString) { return new Date(`${dateString}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
 
 function fillForms() {
-  const p = state.product; setValue('productNameInput', p.name); setValue('marketplaceInput', p.marketplace); setValue('materialInput', p.material); setValue('ageInput', p.age); setValue('dimensionsInput', p.dimensions); setValue('componentsInput', p.components); setValue('titleInput', p.title); setValue('bulletsInput', p.bullets); setValue('descriptionInput', p.description); setValue('backendInput', p.backend);
+  const p = state.product; setValue('productNameInput', p.name); setValue('marketplaceInput', p.marketplace); setValue('brandInput', p.brand); setValue('categoryInput', p.category); setValue('materialInput', p.material); setValue('ageInput', p.age); setValue('sizeInput', p.size); setValue('dimensionsInput', p.dimensions); setValue('componentsInput', p.components); setValue('titleInput', p.title); setValue('bulletsInput', p.bullets); setValue('descriptionInput', p.description); setValue('backendInput', p.backend);
   const e = state.economics; setValue('priceInput', e.price || ''); setValue('gstInput', e.gst || ''); setValue('costInput', e.cost || ''); setValue('packagingInput', e.packaging || ''); setValue('feeRateInput', e.feeRate || ''); setValue('fixedFeeInput', e.fixedFee || ''); setValue('shippingInput', e.shipping || ''); setValue('adInput', e.ad || ''); setValue('returnRateInput', e.returnRate || ''); setValue('returnCostInput', e.returnCost || '');
   setValue('dailyDateInput', todayISO()); setValue('experimentStart', todayISO()); setValue('experimentReview', addDays(todayISO(), 7));
 }
-function captureProduct() { state.product = { ...state.product, name: getValue('productNameInput'), marketplace: getValue('marketplaceInput'), material: getValue('materialInput'), age: getValue('ageInput'), dimensions: getValue('dimensionsInput'), components: getValue('componentsInput'), title: getValue('titleInput'), bullets: getValue('bulletsInput'), description: getValue('descriptionInput'), backend: getValue('backendInput') }; saveState(); }
+function captureProduct() { state.product = { ...state.product, name: getValue('productNameInput'), marketplace: getValue('marketplaceInput'), brand: getValue('brandInput'), category: getValue('categoryInput'), material: getValue('materialInput'), age: getValue('ageInput'), size: getValue('sizeInput'), dimensions: getValue('dimensionsInput'), components: getValue('componentsInput'), title: getValue('titleInput'), bullets: getValue('bulletsInput'), description: getValue('descriptionInput'), backend: getValue('backendInput') }; saveState(); }
 function captureEconomics() { state.economics = { price: safeNumber('priceInput'), gst: safeNumber('gstInput'), cost: safeNumber('costInput'), packaging: safeNumber('packagingInput'), feeRate: safeNumber('feeRateInput'), fixedFee: safeNumber('fixedFeeInput'), shipping: safeNumber('shippingInput'), ad: safeNumber('adInput'), returnRate: safeNumber('returnRateInput'), returnCost: safeNumber('returnCostInput') }; saveState(); }
 
 function validation() {
@@ -174,13 +254,17 @@ function renderProductCapture() {
   el.innerHTML = captures.slice().sort((a, b) => String(b.updatedAt || b.capturedAt || '').localeCompare(String(a.updatedAt || a.capturedAt || ''))).map(capture => {
     const meta = [
       capture.marketplace,
+      capture.brand && `Brand: ${capture.brand}`,
+      capture.category && `Category: ${capture.category}`,
+      capture.size && `Size: ${capture.size}`,
+      capture.dimensions && `Dimensions: ${capture.dimensions}`,
       capture.price,
       capture.rating ? `Rating ${capture.rating}` : '',
       capture.reviewCount ? `${capture.reviewCount} reviews` : '',
       formatDate((capture.updatedAt || capture.capturedAt || '').slice(0, 10))
     ].filter(Boolean);
     const index = captures.indexOf(capture);
-    return `<article class="product-capture-item"><strong>${escapeHtml(capture.title || 'Untitled product')}</strong><small>${meta.map(escapeHtml).join(' · ')}</small><details><summary>View all captured data</summary><pre>${escapeHtml(JSON.stringify(capture, null, 2))}</pre></details><button class="text-button" data-remove-product-capture="${index}">Remove</button></article>`;
+    return `<article class="product-capture-item"><strong>${escapeHtml(capture.productName || capture.title || 'Untitled product')}</strong><small>${meta.map(escapeHtml).join(' · ')}</small><details><summary>View all captured data</summary><pre>${escapeHtml(JSON.stringify(capture, null, 2))}</pre></details><div class="product-capture-actions"><button class="button button-primary" data-use-product-capture="${index}">Use as my product</button><button class="text-button" data-remove-product-capture="${index}">Remove</button></div></article>`;
   }).join('');
 }
 
@@ -198,8 +282,190 @@ function renderDaily() { renderDailyTable(); updateDailyPreview(); }
 function aggregate(items) { const sum = key => items.reduce((total, item) => total + Number(item[key] || 0), 0); const visits = sum('visits'); const orders = sum('orders'); const returns = sum('returns'); return { visits, orders, returns, sales: sum('sales'), conversion: visits ? orders / visits * 100 : 0, returnRate: orders ? returns / orders * 100 : 0 }; }
 function renderWeekly() { const sorted = [...state.daily].sort((a,b) => a.date.localeCompare(b.date)); const current = aggregate(sorted.slice(-7)); const previous = aggregate(sorted.slice(-14, -7)); const hasComparison = sorted.length >= 8 && previous.visits > 0; const delta = (a,b) => hasComparison ? `${a >= b ? '+' : ''}${(a-b).toFixed(1)} pts` : 'Need another period'; document.getElementById('reviewOrdersMetric').textContent = hasComparison ? current.orders : '—'; document.getElementById('reviewOrdersDelta').textContent = hasComparison ? `${current.orders >= previous.orders ? '+' : ''}${current.orders - previous.orders} vs previous` : 'Log more observations'; document.getElementById('reviewConversionMetric').textContent = hasComparison ? pct(current.conversion) : '—'; document.getElementById('reviewConversionDelta').textContent = delta(current.conversion, previous.conversion); document.getElementById('reviewReturnMetric').textContent = hasComparison ? pct(current.returnRate) : '—'; document.getElementById('reviewReturnDelta').textContent = hasComparison ? `${current.returnRate <= previous.returnRate ? '' : '+'}${(current.returnRate - previous.returnRate).toFixed(1)} pts vs previous` : 'Log more observations'; const verdict = document.getElementById('reviewVerdict'); if (!hasComparison) { verdict.innerHTML = '<span class="eyebrow">THIS WEEK’S VERDICT</span><strong>Build the evidence.</strong><p>Log at least a few observations, then come back here to make the next call.</p>'; } else if (current.orders > previous.orders && current.returnRate <= previous.returnRate) { verdict.innerHTML = '<span class="eyebrow">THIS WEEK’S VERDICT</span><strong>Keep the clarity work.</strong><p>Orders are up without a return-rate tradeoff. Keep the change, then test one next improvement.</p>'; } else if (current.returnRate > previous.returnRate) { verdict.innerHTML = '<span class="eyebrow">THIS WEEK’S VERDICT</span><strong>Protect the promise.</strong><p>Returns need attention before adding more traffic. Check what the buyer expected versus what arrived.</p>'; } else { verdict.innerHTML = '<span class="eyebrow">THIS WEEK’S VERDICT</span><strong>Change one lever.</strong><p>The signal is mixed. Pick one customer-facing improvement instead of rewriting everything.</p>'; } const history = [...state.experiments].sort((a,b) => (b.start || '').localeCompare(a.start || '')); document.getElementById('experimentCountLabel').textContent = `${history.length} saved`; document.getElementById('experimentHistory').innerHTML = history.length ? history.map(item => `<div class="experiment-history-item"><span class="date">${formatDate(item.start)} → ${formatDate(item.review)}</span><div><strong>${escapeHtml(item.hypothesis)}</strong><p>${escapeHtml(item.result || item.change)}</p></div><span class="experiment-status">${escapeHtml(item.status || 'Planned')}</span></div>`).join('') : '<p class="muted">No experiments saved yet. Make the next week testable above.</p>'; }
 
-function exportData() { const blob = new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `woodyz-listing-lab-${todayISO()}.json`; link.click(); URL.revokeObjectURL(url); showToast('Workspace exported as JSON.'); }
-function importData(file) { if (!file) return; const reader = new FileReader(); reader.onload = () => { try { const imported = JSON.parse(reader.result); if (!imported.product || !Array.isArray(imported.rules) || !Array.isArray(imported.daily)) throw new Error('Invalid workspace'); state = { ...structuredClone(starterState), ...imported, version: 3, product: { ...starterState.product, ...imported.product }, economics: { ...starterState.economics, ...(imported.economics || {}) }, rules: imported.rules, daily: imported.daily, experiments: Array.isArray(imported.experiments) ? imported.experiments : [], research: { ...structuredClone(starterState.research), ...(imported.research || {}), productCaptures: Array.isArray(imported.research?.productCaptures) ? imported.research.productCaptures : (imported.research?.productCapture ? [imported.research.productCapture] : []), sources: Array.isArray(imported.research?.sources) ? imported.research.sources : [] } }; if (imported.version < 3) state = removeLegacyDemo(state); state.research.sources = dedupeCaptures(state.research.sources); saveState(); fillForms(); renderAll(); renderResearch(); showToast('Workspace imported successfully.'); } catch (error) { showToast('That file is not a valid WOODYZ workspace.'); } }; reader.readAsText(file); }
+let pendingRestore = null;
+
+function setBackupStatus(id, message, isError = false) {
+  const status = document.getElementById(id);
+  status.textContent = message;
+  status.classList.toggle('error', isError);
+}
+
+function downloadBackup(envelope, filename) {
+  const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportBackup() {
+  const password = getValue('backupExportPassword');
+  const confirmation = getValue('backupExportPasswordConfirm');
+  setBackupStatus('backupExportStatus', '');
+  if (password !== confirmation) {
+    setBackupStatus('backupExportStatus', 'The passphrases do not match.', true);
+    return;
+  }
+  const exportButton = document.getElementById('exportButton');
+  exportButton.disabled = true;
+  let downloaded = false;
+  let filename = '';
+  try {
+    await saveState();
+    const backup = await WOODYZ_DB.exportAll();
+    const createdAt = new Date().toISOString();
+    const payload = {
+      type: 'woodyz-database-backup',
+      backupVersion: 1,
+      databaseVersion: backup.databaseVersion,
+      createdAt,
+      stores: backup.stores
+    };
+    const envelope = await WOODYZ_BACKUP.encrypt(payload, password);
+    filename = `woodyz-encrypted-backup-${createdAt.replace(/[:.]/g, '-')}.json`;
+    downloadBackup(envelope, filename);
+    downloaded = true;
+    const recordCount = Object.values(backup.stores).reduce((total, rows) => total + rows.length, 0);
+    await WOODYZ_DB.recordBackupExport({ filename, exportedAt: createdAt, recordCount });
+    setBackupStatus('backupExportStatus', `Encrypted backup downloaded: ${filename}`);
+    await renderBackupHistory();
+  } catch (error) {
+    const message = downloaded
+      ? `Backup downloaded, but its local history could not be updated: ${error.message}`
+      : `Could not create encrypted backup: ${error.message}`;
+    setBackupStatus('backupExportStatus', message, true);
+  } finally {
+    exportButton.disabled = false;
+    if (downloaded) {
+      document.getElementById('backupExportPassword').value = '';
+      document.getElementById('backupExportPasswordConfirm').value = '';
+    }
+  }
+}
+
+function renderRestoreSummary(summary) {
+  const totals = summary.totals;
+  const rows = Object.entries(summary.stores).map(([name, counts]) =>
+    `<div><strong>${escapeHtml(name)}</strong><span>${counts.added} new · ${counts.identical} identical · ${counts.conflicts} conflicts · ${counts.emptyPlaceholdersReplaced} empty placeholders replaced</span></div>`
+  ).join('');
+  document.getElementById('backupRestoreSummary').innerHTML =
+    `<p><strong>${totals.added}</strong> new · <strong>${totals.identical}</strong> identical · <strong>${totals.conflicts}</strong> conflicts kept local · <strong>${totals.emptyPlaceholdersReplaced}</strong> empty placeholders replaced</p>${rows}`;
+}
+
+function updateRestoreConfirmation() {
+  const ready = Boolean(pendingRestore)
+    && document.getElementById('confirmBackupRestore').checked
+    && (!pendingRestore.legacy || document.getElementById('legacyBackupAck').checked);
+  document.getElementById('restoreBackupButton').disabled = !ready;
+}
+
+async function previewBackup() {
+  const file = document.getElementById('backupImportInput').files[0];
+  if (!file) {
+    setBackupStatus('backupRestoreStatus', 'Choose a backup file first.', true);
+    return;
+  }
+  const previewButton = document.getElementById('previewBackupButton');
+  previewButton.disabled = true;
+  pendingRestore = null;
+  document.getElementById('backupRestorePreview').classList.add('hidden');
+  document.getElementById('restoreBackupButton').disabled = true;
+  document.getElementById('confirmBackupRestore').checked = false;
+  document.getElementById('legacyBackupAck').checked = false;
+  document.getElementById('legacyBackupWarning').classList.add('hidden');
+  setBackupStatus('backupRestoreStatus', 'Reading and validating backup…');
+  try {
+    const parsed = JSON.parse(await file.text());
+    let stores;
+    let legacy = false;
+    let metadata;
+    if (parsed?.format === WOODYZ_BACKUP.format) {
+      const payload = await WOODYZ_BACKUP.decrypt(parsed, getValue('backupRestorePassword'));
+      if (payload?.type !== 'woodyz-database-backup' || payload.backupVersion !== 1
+        || payload.databaseVersion !== 1 || typeof payload.createdAt !== 'string') {
+        throw new Error('The decrypted file has an unsupported WOODYZ backup structure.');
+      }
+      stores = payload.stores;
+      metadata = `Encrypted · ${payload.createdAt} · database version ${payload.databaseVersion}`;
+    } else if (parsed?.product && typeof parsed.product === 'object'
+      && !Array.isArray(parsed.product) && Array.isArray(parsed.rules) && Array.isArray(parsed.daily)) {
+      const normalized = normalizeState(parsed);
+      stores = WOODYZ_DB.workspaceToStores(normalized);
+      legacy = true;
+      metadata = `Unencrypted legacy file · ${parsed.exportedAt || 'export date unavailable'}`;
+    } else {
+      throw new Error('This file is neither a supported encrypted backup nor a recognizable legacy WOODYZ export.');
+    }
+    WOODYZ_DB.validateRestore(stores);
+    await saveState();
+    const preview = await WOODYZ_DB.previewRestore(stores);
+    pendingRestore = { stores, preview, legacy, filename: file.name };
+    document.getElementById('backupPreviewMetadata').textContent = `${file.name} · ${metadata}`;
+    renderRestoreSummary(preview.summary);
+    document.getElementById('legacyBackupWarning').classList.toggle('hidden', !legacy);
+    document.getElementById('backupRestorePreview').classList.remove('hidden');
+    setBackupStatus('backupRestoreStatus', 'Backup validated. Review the counts and confirm before restoring.');
+  } catch (error) {
+    setBackupStatus('backupRestoreStatus', error.message || 'Could not read the backup file.', true);
+  } finally {
+    previewButton.disabled = false;
+  }
+}
+
+async function restoreBackup() {
+  if (!pendingRestore) return;
+  const restoreButton = document.getElementById('restoreBackupButton');
+  restoreButton.disabled = true;
+  setBackupStatus('backupRestoreStatus', 'Restoring records transactionally…');
+  const previous = state;
+  let committed = false;
+  let restoredWorkspace;
+  try {
+    const result = await WOODYZ_DB.restoreAll(
+      pendingRestore.stores,
+      pendingRestore.preview.currentRows
+    );
+    committed = true;
+    restoredWorkspace = result.workspace;
+    state = normalizeState(result.workspace);
+    fillForms(); renderAll(); renderResearch();
+    pendingRestore = null;
+    document.getElementById('backupRestorePreview').classList.add('hidden');
+    document.getElementById('backupRestorePassword').value = '';
+    document.getElementById('backupImportInput').value = '';
+    setBackupStatus('backupRestoreStatus', 'Restore completed. Identical records were skipped and conflicts kept the current local record.');
+  } catch (error) {
+    if (committed) {
+      state = normalizeState(restoredWorkspace);
+      fillForms(); renderAll(); renderResearch();
+      pendingRestore = null;
+      document.getElementById('backupRestorePreview').classList.add('hidden');
+      setBackupStatus('backupRestoreStatus', `Records were restored, but the display could not refresh: ${error.message}`, true);
+      return;
+    }
+    state = previous;
+    pendingRestore = null;
+    document.getElementById('backupRestorePreview').classList.add('hidden');
+    restoreButton.disabled = true;
+    setBackupStatus('backupRestoreStatus', `Restore failed; local database was not changed. Preview the backup again: ${error.message}`, true);
+  }
+}
+
+async function renderBackupHistory() {
+  const container = document.getElementById('backupHistoryList');
+  try {
+    const history = await WOODYZ_DB.backupHistory();
+    container.innerHTML = history.length
+      ? history.slice(-5).reverse().map(entry =>
+        `<p><strong>${escapeHtml(entry.filename)}</strong><span>${escapeHtml(entry.exportedAt)} · ${Number(entry.recordCount) || 0} records</span></p>`
+      ).join('')
+      : '<p class="muted">No encrypted backups exported yet.</p>';
+  } catch (error) {
+    container.textContent = `Backup history unavailable: ${error.message}`;
+  }
+}
 function decodeCapture(value) { const binary = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)); const bytes = Uint8Array.from(binary, character => character.charCodeAt(0)); return JSON.parse(new TextDecoder().decode(bytes)); }
 function saveReferenceCapture(capture) {
   const key = sourceKey(capture);
@@ -219,7 +485,7 @@ function saveReferenceCapture(capture) {
   state.research.sources = dedupeCaptures(state.research.sources);
   state.research.signals = [];
   state.research.risks = [];
-  saveState();
+  return saveState();
 }
 
 function saveProductCapture(capture) {
@@ -233,26 +499,81 @@ function saveProductCapture(capture) {
   state.research.productCaptures = captures;
 }
 
-function applyExtensionCapture(capture) {
-  if (!capture || typeof capture !== 'object') return false;
+function captureMarketplaceForUrl(value) {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === 'amazon.in' || hostname.endsWith('.amazon.in')) return 'Amazon India';
+    if (hostname === 'flipkart.com' || hostname.endsWith('.flipkart.com')) return 'Flipkart';
+  } catch {}
+  return '';
+}
+
+function validateExtensionCapture(capture) {
+  if (!capture || typeof capture !== 'object' || Array.isArray(capture)
+    || !['product', 'competitor', 'search-results'].includes(capture.captureKind)
+    || !['Amazon India', 'Flipkart'].includes(capture.marketplace)) {
+    throw new Error('The capture payload has an invalid structure.');
+  }
+  const sourceUrl = new URL(capture.sourceUrl);
+  if (!['http:', 'https:'].includes(sourceUrl.protocol)
+    || captureMarketplaceForUrl(sourceUrl.href) !== capture.marketplace
+    || !Number.isFinite(Date.parse(capture.capturedAt))) {
+    throw new Error('The capture source or timestamp is invalid.');
+  }
+  if (capture.captureKind === 'search-results') {
+    if (capture.referenceType !== 'competitor' || !Array.isArray(capture.results)
+      || !capture.results.length || capture.results.length > 50
+      || capture.results.some(item => !item || typeof item.title !== 'string'
+        || !item.title.trim() || typeof item.url !== 'string'
+        || captureMarketplaceForUrl(item.url) !== capture.marketplace)) {
+      throw new Error('The search capture contains invalid product results.');
+    }
+  } else if (typeof capture.title !== 'string' || !capture.title.trim()) {
+    throw new Error('The capture has no product or page title.');
+  }
+  if (new TextEncoder().encode(JSON.stringify(capture)).length > 256000) {
+    throw new Error('The capture payload is too large.');
+  }
+}
+
+async function applyExtensionCapture(capture) {
+  validateExtensionCapture(capture);
   if (capture.referenceType === 'competitor' || capture.reviewText || capture.captureKind === 'competitor') {
-    saveReferenceCapture(capture);
+    await saveReferenceCapture(capture);
     renderResearch();
     navigate('research');
     showToast('Competitor capture saved locally. Re-capturing this listing updates its saved data.');
     return true;
   }
-  const clean = value => String(value || '').trim();
-  const capturedTitle = clean(capture.title);
-  const capturedBullets = Array.isArray(capture.bullets) ? capture.bullets.filter(Boolean).join('\n') : clean(capture.bullets);
-  const capturedDescription = clean(capture.description);
-  const sourceLine = capture.sourceUrl ? `\n\nCaptured from: ${capture.sourceUrl}\nCaptured at: ${capture.capturedAt || new Date().toISOString()}` : '';
   saveProductCapture(capture);
-  state.product = { ...state.product, name: clean(capture.brand) && capturedTitle ? `${clean(capture.brand)} product` : (capturedTitle || state.product.name), marketplace: clean(capture.marketplace) || state.product.marketplace, material: clean(capture.material) || state.product.material, age: clean(capture.ageGroup) || state.product.age, dimensions: clean(capture.dimensions) || state.product.dimensions, title: capturedTitle || state.product.title, bullets: capturedBullets || state.product.bullets, description: capturedDescription ? `${capturedDescription}${sourceLine}` : `${state.product.description}${sourceLine}`, backend: clean(capture.keywords) || state.product.backend };
-  saveState(); fillForms(); renderAll(); navigate('listing'); showToast('Product capture saved locally. Review every imported field before using it.');
+  await saveState();
+  renderAll(); navigate('listing'); showToast('Product capture saved. Choose “Use as my product” to add it to your listing.');
   return true;
 }
-function importCaptureFromHash() { const match = window.location.hash.match(/^#capture=([^&]+)/); if (!match) return; try { const imported = applyExtensionCapture(decodeCapture(match[1])); if (!imported) showToast('The capture did not contain usable product fields.'); } catch (error) { showToast('Could not read the extension capture.'); } finally { history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`); } }
+function useProductCapture(capture) {
+  const clean = value => String(value || '').trim();
+  const bullets = Array.isArray(capture.bullets) ? capture.bullets.filter(Boolean).join('\n') : clean(capture.bullets);
+  state.product = {
+    ...state.product,
+    name: clean(capture.productName || capture.title) || state.product.name,
+    marketplace: clean(capture.marketplace) || state.product.marketplace,
+    brand: clean(capture.brand) || state.product.brand,
+    category: clean(capture.category) || state.product.category,
+    material: clean(capture.material) || state.product.material,
+    age: clean(capture.ageGroup) || state.product.age,
+    size: clean(capture.size) || state.product.size,
+    dimensions: clean(capture.dimensions) || state.product.dimensions,
+    components: clean(capture.components) || state.product.components,
+    title: clean(capture.title) || state.product.title,
+    bullets: bullets || state.product.bullets,
+    description: clean(capture.description) || state.product.description
+  };
+  saveState(); fillForms(); renderAll(); navigate('listing');
+  showToast('Capture added to your product. Review and verify the imported facts.');
+}
+async function importCaptureFromHash() { const match = window.location.hash.match(/^#capture=([^&]+)/); if (!match) return; try { if (match[1].length > 350000) throw new Error('The capture payload is too large.'); const imported = await applyExtensionCapture(decodeCapture(match[1])); if (!imported) showToast('The capture did not contain usable product fields.'); } catch (error) { showToast(`Could not save the extension capture: ${error.message}`); } finally { history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`); } }
 
 function researchSourceText() { return state.research.sources.map(source => `${source.title || ''} ${source.text || ''}`).join(' ').toLowerCase(); }
 function renderResearchImage() { const preview = document.getElementById('productImagePreview'); if (!preview) return; if (state.research.imageData) { preview.classList.remove('hidden'); preview.innerHTML = `<img src="${state.research.imageData}" alt="Local product preview" /><button class="text-button" id="removeProductImage">Remove image</button>`; } else { preview.classList.add('hidden'); preview.innerHTML = ''; } }
@@ -260,8 +581,11 @@ function renderResearch() {
   const r = state.research;
   setValue('researchProductName', state.product.name);
   setValue('researchMarketplace', state.product.marketplace);
+  setValue('researchBrand', state.product.brand);
+  setValue('researchCategory', state.product.category);
   setValue('researchMaterial', state.product.material);
   setValue('researchAge', state.product.age);
+  setValue('researchSize', state.product.size);
   setValue('researchDimensions', state.product.dimensions);
   setValue('researchComponents', state.product.components);
   document.getElementById('captureCount').textContent = `${r.sources.length} saved`;
@@ -285,7 +609,7 @@ function extractResearchSignals() { const text = researchSourceText(); const phr
 function renderResearchSignals() { const el = document.getElementById('researchSignals'); const items = state.research.signals || []; el.innerHTML = items.length ? items.map(item => `<div class="research-signal"><span class="signal-chip ${item.kind}">${item.kind === 'risk' ? 'RETURN RISK' : 'OBSERVED'}</span><div><strong>${escapeHtml(item.phrase)}</strong><p>${item.count} mention${item.count === 1 ? '' : 's'} in the saved text · ${escapeHtml(item.source)}</p></div></div>`).join('') : '<div class="empty-research">Add evidence and run extraction to see recurring language.</div>'; }
 function renderResearchRisks() { const el = document.getElementById('researchRisks'); const risks = state.research.risks || []; document.getElementById('riskSummary').textContent = risks.length ? `${risks.length} verify` : (state.research.signals?.length ? 'No obvious risk' : 'No scan yet'); document.getElementById('riskSummary').className = `tag ${risks.length ? 'tag-amber' : 'tag-green'}`; el.innerHTML = risks.length ? risks.map(r => `<div class="risk-item"><span>!</span><div><strong>${escapeHtml(r.term)}</strong><p>${escapeHtml(r.detail)}</p></div></div>`).join('') : '<div class="empty-research">No complaint pattern is currently flagged. Absence of a signal is not proof of safety.</div>'; }
 function renderResearchDraft() { const el = document.getElementById('researchDraftPreview'); const d = state.research.draft; el.innerHTML = d ? `<div class="draft-grid"><div><span class="eyebrow">TITLE</span><p>${escapeHtml(d.title)}</p></div><div><span class="eyebrow">BULLETS</span><p>${escapeHtml(d.bullets).replace(/\n/g,'<br>')}</p></div><div><span class="eyebrow">BACKEND TERMS</span><p>${escapeHtml(d.backend)}</p></div></div><button class="button button-outline" id="openGeneratedDraft">Open in Listing Lab →</button>` : '<div class="empty-research">Generate a draft after adding facts and evidence. It will be copied into Listing Lab for final checks.</div>'; }
-function captureResearchFacts() { state.product = { ...state.product, name: getValue('researchProductName') || state.product.name, marketplace: getValue('researchMarketplace') || state.product.marketplace, material: getValue('researchMaterial') || state.product.material, age: getValue('researchAge') || state.product.age, dimensions: getValue('researchDimensions') || state.product.dimensions, components: getValue('researchComponents') || state.product.components }; saveState(); }
+function captureResearchFacts() { state.product = { ...state.product, name: getValue('researchProductName') || state.product.name, marketplace: getValue('researchMarketplace') || state.product.marketplace, brand: getValue('researchBrand') || state.product.brand, category: getValue('researchCategory') || state.product.category, material: getValue('researchMaterial') || state.product.material, age: getValue('researchAge') || state.product.age, size: getValue('researchSize') || state.product.size, dimensions: getValue('researchDimensions') || state.product.dimensions, components: getValue('researchComponents') || state.product.components }; saveState(); }
 function generateResearchDraft() {
   captureResearchFacts();
   const p = state.product;
@@ -305,8 +629,11 @@ function generateResearchDraft() {
   state.product.backend = backend;
   setValue('productNameInput', p.name);
   if (['Amazon India', 'Flipkart', 'Both'].includes(p.marketplace)) setValue('marketplaceInput', p.marketplace);
+  setValue('brandInput', p.brand);
+  setValue('categoryInput', p.category);
   setValue('materialInput', p.material);
   setValue('ageInput', p.age);
+  setValue('sizeInput', p.size);
   setValue('dimensionsInput', p.dimensions);
   setValue('componentsInput', p.components);
   setValue('titleInput', title);
@@ -337,7 +664,23 @@ function addRule() { const title = window.prompt('Rule name (short and specific)
 function saveDaily() { const row = { date: getValue('dailyDateInput') || todayISO(), marketplace: getValue('dailyMarketplaceInput'), visits: safeNumber('dailyVisitsInput'), clicks: safeNumber('dailyClicksInput'), orders: safeNumber('dailyOrdersInput'), returns: safeNumber('dailyReturnsInput'), sales: safeNumber('dailySalesInput'), adSpend: safeNumber('dailyAdSpendInput'), notes: getValue('dailyNotesInput') }; if (!row.visits && !row.orders && !row.sales) { showToast('Add at least visits, orders or sales first.'); return; } state.daily = state.daily.filter(item => !(item.date === row.date && item.marketplace === row.marketplace)); state.daily.push(row); saveState(); renderDaily(); renderOverview(); showToast('Daily snapshot saved.'); setValue('dailyNotesInput', ''); }
 function saveExperiment() { const hypothesis = getValue('experimentHypothesis').trim(); const change = getValue('experimentChange').trim(); if (!hypothesis || !change) { showToast('Add a hypothesis and the change you will make.'); return; } const item = { id: `e${Date.now()}`, start: getValue('experimentStart') || todayISO(), review: getValue('experimentReview') || addDays(todayISO(), 7), hypothesis, change, success: getValue('experimentSuccess'), status: 'Planned', result: 'Review this after the observation period.' }; state.experiments.unshift(item); saveState(); renderWeekly(); document.getElementById('savedExperiment').classList.remove('hidden'); document.getElementById('savedExperiment').textContent = `Saved: ${item.success}. Come back on ${formatDate(item.review)} and record what changed.`; showToast('Next experiment saved.'); }
 function resetListing() { state.product = structuredClone(starterState.product); saveState(); fillForms(); renderAll(); showToast('Listing cleared.'); }
-function resetAll() { if (!window.confirm('Reset all WOODYZ data in this browser? Export a backup first if you may need it later.')) return; WOODYZ_DB.delete('workspace'); WOODYZ_DB.deleteKey(STORAGE_KEY); WOODYZ_DB.deleteKey('woodyz-listing-lab-v1'); state = structuredClone(starterState); fillForms(); renderAll(); renderResearch(); showToast('Local workspace reset.'); }
+async function resetAll() {
+  if (!window.confirm('Reset all WOODYZ data in this browser? This permanently removes the active IndexedDB data and the retained localStorage migration copy. Export and verify a backup first.')) return;
+  const empty = structuredClone(starterState);
+  try {
+    await WOODYZ_DB.resetWorkspace(empty);
+    state = empty;
+    fillForms(); renderAll(); renderResearch();
+    try {
+      WOODYZ_DB.deleteLegacyCopies();
+      showToast('Local workspace reset.');
+    } catch (error) {
+      showToast(`Active workspace reset; legacy copies remain: ${error.message}`);
+    }
+  } catch (error) {
+    showToast(`Could not reset local data: ${error.message}`);
+  }
+}
 function copyListing() { const text = document.getElementById('listingOutputText').textContent; navigator.clipboard?.writeText(text).then(() => showToast('Clean listing copied to clipboard.')).catch(() => showToast('Select the copy-ready output and copy it manually.')); }
 function renderAll() { renderListing(); renderOverview(); renderRules(); renderDaily(); renderEconomics(); renderWeekly(); }
 
@@ -346,12 +689,48 @@ function bindEvents() {
   document.querySelectorAll('#view-listing input, #view-listing textarea, #view-listing select').forEach(element => element.addEventListener('input', renderListing));
   document.querySelectorAll('#view-economics input').forEach(element => element.addEventListener('input', renderEconomics));
   document.querySelectorAll('#view-daily input, #view-daily textarea, #view-daily select').forEach(element => element.addEventListener('input', updateDailyPreview));
-  document.getElementById('copyListingButton').addEventListener('click', copyListing); document.getElementById('improveListingButton').addEventListener('click', improveListing); document.getElementById('resetListingButton').addEventListener('click', resetListing); document.getElementById('exportButton').addEventListener('click', exportData); document.getElementById('exportTopButton').addEventListener('click', exportData); document.getElementById('resetAllButton').addEventListener('click', resetAll); document.getElementById('addRuleButton').addEventListener('click', addRule); document.getElementById('saveDailyButton').addEventListener('click', saveDaily); document.getElementById('saveExperimentButton').addEventListener('click', saveExperiment); document.getElementById('productImageInput').addEventListener('change', event => importProductImage(event.target.files[0])); document.getElementById('productImageDrop').addEventListener('dragover', event => { event.preventDefault(); }); document.getElementById('productImageDrop').addEventListener('drop', event => { event.preventDefault(); importProductImage(event.dataTransfer.files[0]); }); document.getElementById('importResearchTextButton').addEventListener('click', addResearchText); document.getElementById('analyzeResearchButton').addEventListener('click', extractResearchSignals); document.getElementById('generateDraftButton').addEventListener('click', generateResearchDraft); document.getElementById('clearResearchButton').addEventListener('click', clearResearch); document.getElementById('showExtensionHelp').addEventListener('click', () => showToast('Open a competitor page in Amazon or Flipkart, then choose Save as competitor reference in the extension.')); document.getElementById('captureList').addEventListener('click', event => { const button = event.target.closest('[data-remove-source]'); if (!button) return; state.research.sources.splice(Number(button.dataset.removeSource), 1); saveState(); renderResearch(); }); document.getElementById('researchDraftPreview').addEventListener('click', event => { if (event.target.closest('#openGeneratedDraft')) navigate('listing'); }); document.getElementById('productImagePreview').addEventListener('click', event => { if (event.target.closest('#removeProductImage')) { state.research.imageData = ''; saveState(); renderResearchImage(); } }); document.querySelectorAll('#view-research input, #view-research select').forEach(element => element.addEventListener('change', captureResearchFacts));
-  document.getElementById('productCaptureDetails').addEventListener('click', event => { const button = event.target.closest('[data-remove-product-capture]'); if (!button) return; state.research.productCaptures.splice(Number(button.dataset.removeProductCapture), 1); saveState(); renderProductCapture(); });
-  document.getElementById('importInput').addEventListener('change', event => importData(event.target.files[0])); document.getElementById('backupImportInput').addEventListener('change', event => importData(event.target.files[0])); document.getElementById('ruleSearch').addEventListener('input', renderRules);
+  document.getElementById('copyListingButton').addEventListener('click', copyListing); document.getElementById('improveListingButton').addEventListener('click', improveListing); document.getElementById('resetListingButton').addEventListener('click', resetListing); document.getElementById('exportButton').addEventListener('click', exportBackup); document.getElementById('resetAllButton').addEventListener('click', resetAll); document.getElementById('addRuleButton').addEventListener('click', addRule); document.getElementById('saveDailyButton').addEventListener('click', saveDaily); document.getElementById('saveExperimentButton').addEventListener('click', saveExperiment); document.getElementById('productImageInput').addEventListener('change', event => importProductImage(event.target.files[0])); document.getElementById('productImageDrop').addEventListener('dragover', event => { event.preventDefault(); }); document.getElementById('productImageDrop').addEventListener('drop', event => { event.preventDefault(); importProductImage(event.dataTransfer.files[0]); }); document.getElementById('importResearchTextButton').addEventListener('click', addResearchText); document.getElementById('analyzeResearchButton').addEventListener('click', extractResearchSignals); document.getElementById('generateDraftButton').addEventListener('click', generateResearchDraft); document.getElementById('clearResearchButton').addEventListener('click', clearResearch); document.getElementById('showExtensionHelp').addEventListener('click', () => showToast('Open a competitor page in Amazon or Flipkart, then choose Save as competitor reference in the extension.')); document.getElementById('captureList').addEventListener('click', event => { const button = event.target.closest('[data-remove-source]'); if (!button) return; state.research.sources.splice(Number(button.dataset.removeSource), 1); saveState(); renderResearch(); }); document.getElementById('researchDraftPreview').addEventListener('click', event => { if (event.target.closest('#openGeneratedDraft')) navigate('listing'); }); document.getElementById('productImagePreview').addEventListener('click', event => { if (event.target.closest('#removeProductImage')) { state.research.imageData = ''; saveState(); renderResearchImage(); } }); document.querySelectorAll('#view-research input, #view-research select').forEach(element => element.addEventListener('change', captureResearchFacts));
+  document.getElementById('productCaptureDetails').addEventListener('click', event => {
+    const useButton = event.target.closest('[data-use-product-capture]');
+    if (useButton) {
+      const capture = state.research.productCaptures[Number(useButton.dataset.useProductCapture)];
+      if (capture) useProductCapture(capture);
+      return;
+    }
+    const removeButton = event.target.closest('[data-remove-product-capture]');
+    if (!removeButton) return;
+    state.research.productCaptures.splice(Number(removeButton.dataset.removeProductCapture), 1); saveState(); renderProductCapture();
+  });
+  document.getElementById('backupImportInput').addEventListener('change', () => {
+    pendingRestore = null;
+    document.getElementById('backupRestorePreview').classList.add('hidden');
+    document.getElementById('restoreBackupButton').disabled = true;
+    setBackupStatus('backupRestoreStatus', '');
+  });
+  document.getElementById('previewBackupButton').addEventListener('click', previewBackup);
+  document.getElementById('restoreBackupButton').addEventListener('click', restoreBackup);
+  document.getElementById('confirmBackupRestore').addEventListener('change', updateRestoreConfirmation);
+  document.getElementById('legacyBackupAck').addEventListener('change', updateRestoreConfirmation);
+  document.getElementById('ruleSearch').addEventListener('input', renderRules);
   document.querySelectorAll('.filter-tab').forEach(tab => tab.addEventListener('click', () => { document.querySelectorAll('.filter-tab').forEach(item => item.classList.remove('active')); tab.classList.add('active'); renderRules(); }));
   document.getElementById('ruleGrid').addEventListener('click', event => { const action = event.target.closest('[data-rule-action]'); if (!action) return; const rule = state.rules.find(item => item.id === action.dataset.ruleId); if (!rule) return; if (action.dataset.ruleAction === 'delete') { state.rules = state.rules.filter(item => item.id !== rule.id); saveState(); renderRules(); showToast('Rule removed.'); } else { navigate('listing'); const current = `${getValue('bulletsInput')}\n${rule.title}: ${rule.text}`.trim(); setValue('bulletsInput', current); renderListing(); showToast('Rule added as a listing note.'); } });
 }
 
-document.getElementById('topbarDate').textContent = fullDate(todayISO());
-fillForms(); bindEvents(); renderAll(); renderResearch(); importCaptureFromHash();
+function showStorageGate(message) {
+  document.querySelector('.app-shell').classList.add('hidden');
+  document.getElementById('storageGateMessage').textContent = message;
+  document.getElementById('storageGate').classList.remove('hidden');
+}
+
+async function initializeApp() {
+  try {
+    state = await loadState();
+    document.getElementById('topbarDate').textContent = fullDate(todayISO());
+    fillForms(); bindEvents(); renderAll(); renderResearch(); renderBackupHistory(); await importCaptureFromHash();
+  } catch (error) {
+    showStorageGate(error.message || 'WOODYZ could not open its local database. Your existing data was not changed.');
+  }
+}
+
+document.getElementById('storageGateReload').addEventListener('click', () => window.location.reload());
+initializeApp();
