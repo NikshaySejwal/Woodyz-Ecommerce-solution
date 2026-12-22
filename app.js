@@ -55,6 +55,16 @@ const legacyStarterState = {
   research: { imageData: '', productCaptures: [], sources: [], signals: [], risks: [], draft: null }
 };
 
+const STARTER_RULES = [
+  { id: 'w1', category: 'Returns', title: 'State exact L × W × H cm dimensions', text: 'List real product dimensions in bullets and description to prevent "smaller than expected" returns.', evidence: 'WOODYZ return-prevention playbook', confidence: 'Verified', checkType: 'dimensions' },
+  { id: 'w2', category: 'Returns', title: 'Count every piece in the box', text: 'Name the exact count of boards, cutouts, brushes, paints, stands or screws so buyers never report missing pieces.', evidence: 'Customer expectation check', confidence: 'Verified', checkType: 'components' },
+  { id: 'w3', category: 'Listing', title: 'Verify material and craft honestly', text: 'Only name MDF, pine wood, plywood, CO₂ laser-cut, CNC or UV print when confirmed on the physical SKU.', evidence: 'Product reality check', confidence: 'Working rule', checkType: 'material' },
+  { id: 'w4', category: 'Listing', title: 'Never guess age or safety ratings', text: 'Only state age suitability, BIS, EN71 or non-toxic claims when backed by real product evidence.', evidence: 'Compliance checklist', confidence: 'Verified', checkType: 'age' },
+  { id: 'w5', category: 'Keywords', title: 'Strip promo claims & competitor brands', text: 'Keep "best", "#1", "free shipping", "guaranteed" and rival brand names out of titles, bullets and backend terms.', evidence: 'Marketplace policy hygiene', confidence: 'Verified', checkType: 'claims' },
+  { id: 'w6', category: 'Keywords', title: 'Zero duplicate backend keywords', text: 'Put only unused Observed synonyms and long-tail phrases in backend search terms within your editable UTF-8 byte limit.', evidence: 'Keyword hygiene rule', confidence: 'Observed', checkType: 'keywords' }
+];
+const RULES_SEEDED_KEY = 'woodyz-starter-rules-seeded-v1';
+
 const starterState = {
   version: 3,
   product: {
@@ -63,7 +73,7 @@ const starterState = {
     material: '', age: '', size: '', dimensions: '', components: '',
     title: '', bullets: '', description: '', backend: ''
   },
-  economics: { price: 0, gst: 0, cost: 0, packaging: 0, feeRate: 0, fixedFee: 0, shipping: 0, ad: 0, returnRate: 0, returnCost: 0 },
+  economics: { price: 0, gst: 0, cost: 0, packaging: 0, feeRate: 0, fixedFee: 0, shipping: 0, ad: 0, returnRate: 0, returnCost: 0, minContribution: 50, altFeeRate: 0, unitCount: 0, weightGrams: 0 },
   rules: [],
   daily: [],
   experiments: [],
@@ -382,6 +392,7 @@ function fillForms() {
   setValue('titleInput', p.title); setValue('bulletsInput', p.bullets);
   setValue('descriptionInput', p.description); setValue('backendInput', p.backend);
   const e = state.economics; setValue('priceInput', e.price || ''); setValue('gstInput', e.gst || ''); setValue('costInput', e.cost || ''); setValue('packagingInput', e.packaging || ''); setValue('feeRateInput', e.feeRate || ''); setValue('fixedFeeInput', e.fixedFee || ''); setValue('shippingInput', e.shipping || ''); setValue('adInput', e.ad || ''); setValue('returnRateInput', e.returnRate || ''); setValue('returnCostInput', e.returnCost || '');
+  setValue('minContributionInput', e.minContribution ?? 50); setValue('altFeeRateInput', e.altFeeRate || ''); setValue('unitCountInput', e.unitCount || ''); setValue('weightGramsInput', e.weightGrams || '');
   setValue('dailyDateInput', todayISO()); setValue('experimentStart', todayISO()); setValue('experimentReview', addDays(todayISO(), 7));
 }
 function captureProduct() {
@@ -401,7 +412,20 @@ function captureProduct() {
 }
 function titleGuideline() { const value = Number(getValue('titleGuidelineInput')); return Number.isFinite(value) && value >= 40 ? Math.min(300, Math.round(value)) : 160; }
 function backendGuideline() { const value = Number(getValue('backendGuidelineInput')); return Number.isFinite(value) && value >= 40 ? Math.min(500, Math.round(value)) : 200; }
-function captureEconomics() { state.economics = { price: safeNumber('priceInput'), gst: safeNumber('gstInput'), cost: safeNumber('costInput'), packaging: safeNumber('packagingInput'), feeRate: safeNumber('feeRateInput'), fixedFee: safeNumber('fixedFeeInput'), shipping: safeNumber('shippingInput'), ad: safeNumber('adInput'), returnRate: safeNumber('returnRateInput'), returnCost: safeNumber('returnCostInput') }; saveState(); }
+function captureEconomics() {
+  const minRaw = getValue('minContributionInput');
+  state.economics = {
+    price: safeNumber('priceInput'), gst: safeNumber('gstInput'), cost: safeNumber('costInput'),
+    packaging: safeNumber('packagingInput'), feeRate: safeNumber('feeRateInput'), fixedFee: safeNumber('fixedFeeInput'),
+    shipping: safeNumber('shippingInput'), ad: safeNumber('adInput'), returnRate: safeNumber('returnRateInput'),
+    returnCost: safeNumber('returnCostInput'),
+    minContribution: minRaw === '' ? 50 : Math.max(0, Number(minRaw) || 0),
+    altFeeRate: safeNumber('altFeeRateInput'),
+    unitCount: safeNumber('unitCountInput'),
+    weightGrams: safeNumber('weightGramsInput')
+  };
+  saveState();
+}
 
 function validation() { return window.WOODYZ_LOGIC.validationForListing(state.product); }
 function renderListing() {
@@ -462,18 +486,19 @@ function renderProductCapture() {
   }).join('');
 }
 
-function calculateEconomicsValues(e, minContribution = 50) {
-  return window.WOODYZ_LOGIC.calculateEconomics(e, minContribution);
+function calculateEconomicsValues(e, minContribution = Number(e?.minContribution ?? 50)) {
+  return window.WOODYZ_LOGIC.calculateEconomics(e, Number.isFinite(minContribution) ? minContribution : 50);
 }
 function calculateEconomics() { return calculateEconomicsValues(state.economics); }
 function renderEconomics() {
-  const r = calculateEconomics();
   const e = state.economics;
-  const hasInputs = Object.values(e).some(value => Number(value) > 0);
+  const target = Number.isFinite(Number(e.minContribution)) ? Number(e.minContribution) : 50;
+  const r = calculateEconomicsValues(e, target);
+  const hasInputs = Object.entries(e).some(([key, value]) => !['minContribution', 'unitCount', 'weightGrams', 'altFeeRate'].includes(key) && Number(value) > 0);
   document.getElementById('contributionValue').textContent = hasInputs ? money(r.adjusted) : '—';
   const badge = document.getElementById('contributionBadge');
-  badge.textContent = hasInputs ? (r.adjusted >= 100 ? 'Healthy' : r.adjusted >= 50 ? 'Tight' : 'Loss risk') : 'Add inputs';
-  badge.className = `tag ${hasInputs ? (r.adjusted >= 100 ? 'tag-green' : r.adjusted >= 50 ? 'tag-amber' : 'tag-red') : 'tag-amber'}`;
+  badge.textContent = hasInputs ? (r.adjusted >= target * 2 ? 'Healthy' : r.adjusted >= target ? 'Tight' : 'Loss risk') : 'Add inputs';
+  badge.className = `tag ${hasInputs ? (r.adjusted >= target * 2 ? 'tag-green' : r.adjusted >= target ? 'tag-amber' : 'tag-red') : 'tag-amber'}`;
   document.getElementById('economicsRows').innerHTML = [
     ['Net sales after GST', money(r.netSales)],
     ['Marketplace percentage fee', money(r.marketplaceFee)],
@@ -491,15 +516,103 @@ function renderEconomics() {
     : '—';
   document.getElementById('economicsWarning').textContent = hasInputs && r.priceFloor === null
     ? 'No finite price floor: GST and marketplace fees consume the full price.'
-    : 'Below this, current assumptions do not leave a ₹50 minimum contribution.';
+    : `Below this, current assumptions do not leave a ${money(target)} minimum contribution.`;
+
+  const sanityEl = document.getElementById('unitSanityWarning');
+  if (sanityEl) {
+    const units = Number(e.unitCount) || 0;
+    const weight = Number(e.weightGrams) || 0;
+    const notes = [];
+    if (hasInputs && units > 0) notes.push(`Unit price: ${money(e.price / units)}/unit`);
+    if (hasInputs && weight > 0) {
+      const per100g = (e.price / weight) * 100;
+      notes.push(`Weight check: ${money(per100g)}/100g${per100g >= 10000 ? ' ⚠ verify unit count/weight!' : ''}`);
+      sanityEl.classList.toggle('warn', per100g >= 10000);
+    } else {
+      sanityEl.classList.remove('warn');
+    }
+    sanityEl.classList.toggle('hidden', notes.length === 0);
+    sanityEl.textContent = notes.join(' · ');
+  }
+
+  const compareEl = document.getElementById('marketplaceCompareRow');
+  if (compareEl) {
+    const altFee = Number(e.altFeeRate) || 0;
+    if (hasInputs && altFee > 0) {
+      const altResult = calculateEconomicsValues({ ...e, feeRate: altFee }, target);
+      const diff = altResult.adjusted - r.adjusted;
+      compareEl.classList.remove('hidden');
+      compareEl.innerHTML = `<span>Current (${pct(e.feeRate, 1)}): <strong>${money(r.adjusted)}</strong></span><span>Alt / Flipkart (${pct(altFee, 1)}): <strong>${money(altResult.adjusted)}</strong> (${diff >= 0 ? '+' : ''}${money(diff)})</span>`;
+    } else {
+      compareEl.classList.add('hidden');
+      compareEl.innerHTML = '';
+    }
+  }
 }
 
-function renderOverview() { const p = state.product; const hasListing = Boolean(p.name || p.title); const score = hasListing ? validation().score : 0; document.getElementById('overviewProductName').textContent = p.name || 'No product saved'; document.getElementById('overviewProductTitle').textContent = p.title || 'Capture your listing or enter its details'; document.getElementById('overviewProductFacts').textContent = [p.material, p.marketplace].filter(Boolean).join(' · ') || 'Your saved listing appears here.'; document.getElementById('overviewMarketplace').textContent = p.marketplace || 'Add listing'; const recent = state.daily.slice(-7); const previous = state.daily.slice(-14, -7); const sum = (items, key) => items.reduce((total, item) => total + Number(item[key] || 0), 0); const orders = sum(recent, 'orders'); const previousOrders = sum(previous, 'orders'); const returns = sum(recent, 'returns'); const returnRate = orders ? returns / orders * 100 : 0; document.getElementById('overviewOrders').textContent = state.daily.length ? orders : '—'; document.getElementById('overviewOrdersDelta').textContent = previousOrders ? `${orders >= previousOrders ? '+' : ''}${orders - previousOrders} vs previous week` : 'Add your report data'; document.getElementById('overviewReturns').innerHTML = state.daily.length ? `${returnRate.toFixed(1)}<span>%</span>` : '—'; document.getElementById('overviewHealth').innerHTML = hasListing ? `${score}<span>/100</span>` : '—'; document.getElementById('overviewProgress').style.width = `${score}%`; document.getElementById('overviewCompleteness').textContent = hasListing ? `${score}%` : '—'; document.getElementById('weeklyNavCount').textContent = state.daily.length >= 4 ? '1' : '—'; }
+function renderOverviewActionQueue() {
+  const queueEl = document.getElementById('overviewActionQueue');
+  const countEl = document.getElementById('overviewQueueCount');
+  if (!queueEl || !countEl) return;
+  const active = productCatalog.filter(product => !product.archived);
+  const actions = [];
+  const pendingShieldCount = active.filter(product => {
+    const res = window.WOODYZ_LOGIC.validationForListing(product);
+    return res.checks.some(c => c.status !== 'pass');
+  }).length;
+  const noCompetitorsCount = active.filter(product => !(Number(product.competitorCount) > 0)).length;
+  if (!active.length) {
+    actions.push({ label: 'Create your first SKU in My Products', view: 'products', tag: 'START' });
+  } else {
+    if (pendingShieldCount > 0) {
+      actions.push({ label: `${pendingShieldCount} SKU${pendingShieldCount === 1 ? '' : 's'} with pending Return Shield checks`, view: 'listing', tag: 'LISTING' });
+    }
+    if (noCompetitorsCount > 0) {
+      actions.push({ label: `${noCompetitorsCount} SKU${noCompetitorsCount === 1 ? '' : 's'} with 0 competitors linked`, view: 'research', tag: 'RESEARCH' });
+    }
+    if (!state.daily.length) {
+      actions.push({ label: 'Active SKU has no daily report log yet', view: 'daily', tag: 'DAILY LOG' });
+    }
+    if (!state.experiments.length) {
+      actions.push({ label: 'No weekly experiment saved yet', view: 'weekly', tag: 'WEEKLY' });
+    }
+  }
+  countEl.textContent = actions.length ? `${actions.length} item${actions.length === 1 ? '' : 's'}` : 'All clear';
+  queueEl.innerHTML = actions.length
+    ? actions.map(item => `<button class="queue-item" type="button" data-view="${item.view}"><span class="tag tag-amber">${escapeHtml(item.tag)}</span><strong>${escapeHtml(item.label)}</strong><span>Open →</span></button>`).join('')
+    : '<p class="muted">No urgent gaps detected across your active SKUs.</p>';
+}
 
-function renderRules() { const filter = document.querySelector('.filter-tab.active')?.dataset.filter || 'All'; const query = getValue('ruleSearch').toLowerCase().trim(); const rules = state.rules.filter(rule => (filter === 'All' || rule.category === filter) && (!query || `${rule.title} ${rule.text} ${rule.category}`.toLowerCase().includes(query))); document.getElementById('allRuleCount').textContent = state.rules.length; document.getElementById('ruleGrid').innerHTML = rules.length ? rules.map(rule => `<article class="rule-card"><div class="rule-top"><span class="rule-category">${escapeHtml(rule.category)}</span><span class="confidence-pill">${escapeHtml(rule.confidence)}</span></div><h3>${escapeHtml(rule.title)}</h3><p>${escapeHtml(rule.text)}</p><div class="rule-evidence"><strong>Source:</strong> ${escapeHtml(rule.evidence)}</div><div class="rule-actions"><button data-rule-action="use" data-rule-id="${rule.id}">Use in Listing Lab →</button><button data-rule-action="delete" data-rule-id="${rule.id}">Delete</button></div></article>`).join('') : `<div class="panel" style="grid-column:1/-1"><h3>No matching rules</h3><p>Try another filter or save the rule you just learned.</p></div>`; }
+function renderOverview() { const p = state.product; const hasListing = Boolean(p.name || p.title); const score = hasListing ? validation().score : 0; document.getElementById('overviewProductName').textContent = p.name || 'No product saved'; document.getElementById('overviewProductTitle').textContent = p.title || 'Capture your listing or enter its details'; document.getElementById('overviewProductFacts').textContent = [p.material, p.marketplace].filter(Boolean).join(' · ') || 'Your saved listing appears here.'; document.getElementById('overviewMarketplace').textContent = p.marketplace || 'Add listing'; const recent = state.daily.slice(-7); const previous = state.daily.slice(-14, -7); const sum = (items, key) => items.reduce((total, item) => total + Number(item[key] || 0), 0); const orders = sum(recent, 'orders'); const previousOrders = sum(previous, 'orders'); const returns = sum(recent, 'returns'); const returnRate = orders ? returns / orders * 100 : 0; document.getElementById('overviewOrders').textContent = state.daily.length ? orders : '—'; document.getElementById('overviewOrdersDelta').textContent = previousOrders ? `${orders >= previousOrders ? '+' : ''}${orders - previousOrders} vs previous week` : 'Add your report data'; document.getElementById('overviewReturns').innerHTML = state.daily.length ? `${returnRate.toFixed(1)}<span>%</span>` : '—'; document.getElementById('overviewHealth').innerHTML = hasListing ? `${score}<span>/100</span>` : '—'; document.getElementById('overviewProgress').style.width = `${score}%`; document.getElementById('overviewCompleteness').textContent = hasListing ? `${score}%` : '—'; document.getElementById('weeklyNavCount').textContent = state.daily.length >= 4 ? '1' : '—'; renderOverviewActionQueue(); }
+
+const RULE_CHECK_INDEX = { dimensions: 0, components: 1, age: 2, material: 3, claims: 4, keywords: 5 };
+function renderRules() {
+  const filter = document.querySelector('.filter-tab.active')?.dataset.filter || 'All';
+  const query = getValue('ruleSearch').toLowerCase().trim();
+  const checkResult = validation();
+  const rules = state.rules.filter(rule => (filter === 'All' || rule.category === filter) && (!query || `${rule.title} ${rule.text} ${rule.category}`.toLowerCase().includes(query)));
+  document.getElementById('allRuleCount').textContent = state.rules.length;
+  document.getElementById('ruleGrid').innerHTML = rules.length ? rules.map(rule => {
+    const checkIdx = rule.checkType && Object.hasOwn(RULE_CHECK_INDEX, rule.checkType) ? RULE_CHECK_INDEX[rule.checkType] : -1;
+    const liveCheck = checkIdx >= 0 ? checkResult.checks[checkIdx] : null;
+    const livePill = liveCheck
+      ? `<span class="tag ${liveCheck.status === 'pass' ? 'tag-green' : liveCheck.status === 'warn' ? 'tag-red' : 'tag-amber'}">${liveCheck.status === 'pass' ? 'Active SKU: Pass' : liveCheck.status === 'warn' ? 'Active SKU: Warn' : 'Active SKU: Pending'}</span>`
+      : '';
+    return `<article class="rule-card"><div class="rule-top"><span class="rule-category">${escapeHtml(rule.category)}</span><span class="confidence-pill">${escapeHtml(rule.confidence)}</span></div><h3>${escapeHtml(rule.title)}</h3><p>${escapeHtml(rule.text)}</p>${livePill ? `<div class="rule-live-check">${livePill}</div>` : ''}<div class="rule-evidence"><strong>Source:</strong> ${escapeHtml(rule.evidence)}</div><div class="rule-actions"><button data-rule-action="use" data-rule-id="${escapeHtml(rule.id)}">Use in Listing Lab →</button><button data-rule-action="delete" data-rule-id="${escapeHtml(rule.id)}">Delete</button></div></article>`;
+  }).join('') : `<div class="panel" style="grid-column:1/-1"><h3>No matching rules</h3><p>Try another filter or save the rule you just learned.</p></div>`;
+}
 
 function renderDailyTable() { const rows = [...state.daily].sort((a,b) => b.date.localeCompare(a.date)); document.getElementById('dailyCountLabel').textContent = `${rows.length} entries`; document.getElementById('dailyTableBody').innerHTML = rows.length ? rows.slice(0, 20).map(row => `<tr><td><strong>${formatDate(row.date)}</strong></td><td>${escapeHtml(row.marketplace)}</td><td>${row.visits}</td><td>${row.orders}</td><td>${money(row.sales)}</td><td>${row.returns}</td><td class="table-note" title="${escapeHtml(row.notes)}">${escapeHtml(row.notes || '—')}</td></tr>`).join('') : `<tr><td colspan="7">No daily observations yet. Add the first one above.</td></tr>`; }
-function updateDailyPreview() { const visits = safeNumber('dailyVisitsInput'); const orders = safeNumber('dailyOrdersInput'); const returns = safeNumber('dailyReturnsInput'); const conversion = visits ? orders / visits * 100 : 0; const returnRate = orders ? returns / orders * 100 : 0; document.getElementById('dailyConversion').textContent = pct(conversion); document.getElementById('dailyReturnRate').textContent = pct(returnRate); document.getElementById('dailySignalText').textContent = !visits && !orders ? 'Add today’s numbers to see what deserves attention.' : returnRate > 8 ? 'Return rate is a verify signal. Check dimensions, pieces and product expectation.' : conversion < 2 && visits > 50 ? 'Traffic is arriving but orders are light. Check image, title, price and relevance.' : 'No obvious red flag yet. Add the note that will help future-you remember context.'; }
+function updateDailyPreview() {
+  const visits = safeNumber('dailyVisitsInput');
+  const orders = safeNumber('dailyOrdersInput');
+  const returns = safeNumber('dailyReturnsInput');
+  document.getElementById('dailyConversion').textContent = visits > 0 ? pct(orders / visits * 100) : '—';
+  document.getElementById('dailyReturnRate').textContent = orders > 0 ? pct(returns / orders * 100) : '—';
+  const conversion = visits ? orders / visits * 100 : 0;
+  const returnRate = orders ? returns / orders * 100 : 0;
+  document.getElementById('dailySignalText').textContent = !visits && !orders ? 'Add today’s numbers to see what deserves attention.' : returnRate > 8 ? 'Return rate is a verify signal. Check dimensions, pieces and product expectation.' : conversion < 2 && visits > 50 ? 'Traffic is arriving but orders are light. Check image, title, price and relevance.' : 'No obvious red flag yet. Add the note that will help future-you remember context.';
+}
 function renderDaily() { renderDailyTable(); updateDailyPreview(); }
 
 function aggregate(items) { const sum = key => items.reduce((total, item) => total + Number(item[key] || 0), 0); const visits = sum('visits'); const orders = sum('orders'); const returns = sum('returns'); return { visits, orders, returns, sales: sum('sales'), conversion: visits ? orders / visits * 100 : 0, returnRate: orders ? returns / orders * 100 : 0 }; }
@@ -850,15 +963,20 @@ function renderSuggestedSearches() {
 }
 async function checkLocalServer(quiet = false) {
   const statusEl = document.getElementById('localServerStatus');
-  if (!statusEl) return null;
+  const pillEl = document.getElementById('modeStatusPill');
+  const setupBadge = document.getElementById('setupExtensionStatus');
   try {
     const response = await fetch(`${LOCAL_SERVER_ORIGIN}/api/health`, { cache: 'no-store' });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error('Unexpected response');
-    statusEl.textContent = `Connected · ${data.counts?.captures || 0} capture${data.counts?.captures === 1 ? '' : 's'} on disk`;
+    if (statusEl) statusEl.textContent = `Connected · ${data.counts?.captures || 0} capture${data.counts?.captures === 1 ? '' : 's'} on disk`;
+    if (pillEl) { pillEl.textContent = 'Extension Sync: Connected'; pillEl.className = 'status-pill connected'; }
+    if (setupBadge) { setupBadge.textContent = 'Local Sync Connected'; setupBadge.className = 'tag tag-green'; }
     return data;
   } catch {
-    statusEl.textContent = 'Offline · using browser IndexedDB only';
+    if (statusEl) statusEl.textContent = 'Offline · using browser IndexedDB only';
+    if (pillEl) { pillEl.textContent = 'Manual Mode'; pillEl.className = 'status-pill manual'; }
+    if (setupBadge) { setupBadge.textContent = 'Manual Mode'; setupBadge.className = 'tag tag-amber'; }
     if (!quiet) showToast('Local server not running. Start it with: node server.js');
     return null;
   }
@@ -1132,19 +1250,24 @@ function renderSuggestionsPanel() {
         <span class="tag ${evidenceTagClass(row.tag)}">${escapeHtml(row.tag)}</span>
         <small>${escapeHtml(row.meta)}</small>
       </div>
-      <div class="review-cell current-cell">${row.current ? escapeHtml(row.current).replace(/\n/g, '<br>') : '<span class="muted">Empty</span>'}</div>
-      <div class="review-cell suggested-cell">${row.suggested ? escapeHtml(row.suggested).replace(/\n/g, '<br>') : '<span class="muted">No unused Observed terms</span>'}</div>
+      <div class="review-cell current-cell" data-label="Current copy">${row.current ? escapeHtml(row.current).replace(/\n/g, '<br>') : '<span class="muted">Empty</span>'}</div>
+      <div class="review-cell suggested-cell" data-label="Suggested draft">${row.suggested ? escapeHtml(row.suggested).replace(/\n/g, '<br>') : '<span class="muted">No unused Observed terms</span>'}</div>
       <div class="review-action">
         <button class="button button-outline" type="button" data-accept-suggestion="${escapeHtml(row.key)}" ${row.suggested ? '' : 'disabled'}>Accept</button>
       </div>
     </div>`).join('')}`;
-  applyButton.disabled = true;
+  updateApplySelectedState();
 }
 function updateApplySelectedState() {
-  const applyButton = document.getElementById('applySelectedSuggestionsButton');
-  if (!applyButton) return;
   const checked = document.querySelectorAll('#reviewComparisonBody [data-select-suggestion]:checked').length;
-  applyButton.disabled = checked === 0;
+  const applyButton = document.getElementById('applySelectedSuggestionsButton');
+  if (applyButton) applyButton.disabled = checked === 0;
+  const stickyBar = document.getElementById('stickyApplyBar');
+  const stickyCount = document.getElementById('stickyApplyCount');
+  if (stickyBar && stickyCount) {
+    stickyBar.classList.toggle('hidden', checked === 0);
+    stickyCount.textContent = `${checked} selected · Ready to apply`;
+  }
 }
 function applySuggestionKeys(keys) {
   if (!currentSuggestions || !keys.length) return;
@@ -1224,7 +1347,70 @@ function addResearchText() { const text = getValue('researchSourceText').trim();
 function importProductImage(file) { if (!file) return; const reader = new FileReader(); reader.onload = () => { state.research.imageData = reader.result; saveState(); renderResearchImage(); showToast('Product image saved as a local preview.'); }; reader.readAsDataURL(file); }
 function clearResearch() { state.research = structuredClone(starterState.research); saveState(); renderResearch(); showToast('Research workspace cleared.'); }
 
-function addRule() { const title = window.prompt('Rule name (short and specific):'); if (!title) return; const text = window.prompt('What should WOODYZ remember?'); if (!text) return; const category = window.prompt('Category: Listing, Returns, Keywords or Economics', 'Listing') || 'Listing'; const evidence = window.prompt('Source or evidence note', 'My observation') || 'My observation'; state.rules.unshift({ id: `r${Date.now()}`, category: ['Listing','Returns','Keywords','Economics'].includes(category) ? category : 'Listing', title, text, evidence, confidence: 'Working rule' }); saveState(); renderRules(); showToast('Rule saved to your library.'); }
+function openRuleDialog() {
+  document.getElementById('ruleDialog')?.showModal();
+  document.getElementById('newRuleTitle')?.focus();
+}
+function importDailyCsvText(csvText) {
+  const rows = window.WOODYZ_LOGIC.parseDailyCsv(csvText, state.product.marketplace || 'Both');
+  if (!rows.length) {
+    showToast('No valid CSV rows found. Include a date column and numeric metrics.');
+    return;
+  }
+  for (const row of rows) {
+    state.daily = state.daily.filter(item => !(item.date === row.date && item.marketplace === row.marketplace));
+    state.daily.push(row);
+  }
+  saveState();
+  renderDaily();
+  renderOverview();
+  setValue('dailyCsvPaste', '');
+  showToast(`Imported ${rows.length} daily row${rows.length === 1 ? '' : 's'} from CSV.`);
+}
+async function importManualJsonCaptures(rawText) {
+  const statusEl = document.getElementById('manualJsonImportStatus');
+  const setStatus = (msg, isErr = false) => {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('error', isErr);
+  };
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) { setStatus('Paste JSON or choose a .json capture file first.', true); return; }
+  try {
+    const parsed = JSON.parse(trimmed);
+    const items = Array.isArray(parsed) ? parsed : [parsed];
+    if (!items.length) throw new Error('The JSON array is empty.');
+    let saved = 0;
+    for (const item of items) {
+      validateExtensionCapture(item);
+      if (item.referenceType === 'competitor' || item.reviewText || item.captureKind === 'competitor' || item.captureKind === 'search-results') {
+        await saveReferenceCapture(item);
+      } else {
+        saveProductCapture(item);
+      }
+      saved += 1;
+    }
+    await saveState();
+    renderAll();
+    renderResearch();
+    setValue('manualJsonImportText', '');
+    setStatus(`Imported ${saved} validated capture${saved === 1 ? '' : 's'} into the active SKU.`);
+    showToast(`Imported ${saved} capture${saved === 1 ? '' : 's'}.`);
+  } catch (error) {
+    setStatus(`Validation failed: ${error.message}`, true);
+  }
+}
+function ensureStarterRules() {
+  if (state.rules.length > 0) return;
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(RULES_SEEDED_KEY)) return;
+    state.rules = structuredClone(STARTER_RULES);
+    if (typeof localStorage !== 'undefined') localStorage.setItem(RULES_SEEDED_KEY, '1');
+    saveState();
+  } catch {
+    state.rules = structuredClone(STARTER_RULES);
+  }
+}
 function saveDaily() { const row = { date: getValue('dailyDateInput') || todayISO(), marketplace: getValue('dailyMarketplaceInput'), visits: safeNumber('dailyVisitsInput'), clicks: safeNumber('dailyClicksInput'), orders: safeNumber('dailyOrdersInput'), returns: safeNumber('dailyReturnsInput'), sales: safeNumber('dailySalesInput'), adSpend: safeNumber('dailyAdSpendInput'), notes: getValue('dailyNotesInput') }; if (!row.visits && !row.orders && !row.sales) { showToast('Add at least visits, orders or sales first.'); return; } state.daily = state.daily.filter(item => !(item.date === row.date && item.marketplace === row.marketplace)); state.daily.push(row); saveState(); renderDaily(); renderOverview(); showToast('Daily snapshot saved.'); setValue('dailyNotesInput', ''); }
 function saveExperiment() { const hypothesis = getValue('experimentHypothesis').trim(); const change = getValue('experimentChange').trim(); if (!hypothesis || !change) { showToast('Add a hypothesis and the change you will make.'); return; } const item = { id: `e${Date.now()}`, start: getValue('experimentStart') || todayISO(), review: getValue('experimentReview') || addDays(todayISO(), 7), hypothesis, change, success: getValue('experimentSuccess'), status: 'Planned', result: 'Review this after the observation period.' }; state.experiments.unshift(item); saveState(); renderWeekly(); document.getElementById('savedExperiment').classList.remove('hidden'); document.getElementById('savedExperiment').textContent = `Saved: ${item.success}. Come back on ${formatDate(item.review)} and record what changed.`; showToast('Next experiment saved.'); }
 function resetListing() { currentSuggestions = null; state.product = structuredClone(starterState.product); saveState(); fillForms(); renderAll(); renderSuggestionsPanel(); showToast('Listing cleared.'); }
@@ -1306,9 +1492,15 @@ function bindEvents() {
     captureProduct(); renderListing(); renderOverview();
   }));
   document.getElementById('generateSuggestionsButton').addEventListener('click', () => generateSuggestions(true));
-  document.getElementById('applySelectedSuggestionsButton').addEventListener('click', () => {
+  const applyChecked = () => {
     const keys = [...document.querySelectorAll('#reviewComparisonBody [data-select-suggestion]:checked')].map(input => input.dataset.selectSuggestion);
     applySuggestionKeys(keys);
+  };
+  document.getElementById('applySelectedSuggestionsButton').addEventListener('click', applyChecked);
+  document.getElementById('stickyApplyButton')?.addEventListener('click', applyChecked);
+  document.getElementById('clearSelectedSuggestionsButton')?.addEventListener('click', () => {
+    document.querySelectorAll('#reviewComparisonBody [data-select-suggestion]:checked').forEach(input => { input.checked = false; });
+    updateApplySelectedState();
   });
   document.getElementById('reviewComparisonBody').addEventListener('change', event => {
     if (event.target.matches('[data-select-suggestion]')) updateApplySelectedState();
@@ -1320,7 +1512,49 @@ function bindEvents() {
   });
   document.querySelectorAll('#view-economics input').forEach(element => element.addEventListener('input', () => { captureEconomics(); renderEconomics(); }));
   document.querySelectorAll('#view-daily input, #view-daily textarea, #view-daily select').forEach(element => element.addEventListener('input', updateDailyPreview));
-  document.getElementById('copyListingButton').addEventListener('click', copyListing); document.getElementById('improveListingButton').addEventListener('click', improveListing); document.getElementById('resetListingButton').addEventListener('click', resetListing); document.getElementById('exportButton').addEventListener('click', exportBackup); document.getElementById('resetAllButton').addEventListener('click', resetAll); document.getElementById('addRuleButton').addEventListener('click', addRule); document.getElementById('saveDailyButton').addEventListener('click', saveDaily); document.getElementById('saveExperimentButton').addEventListener('click', saveExperiment); document.getElementById('productImageInput').addEventListener('change', event => importProductImage(event.target.files[0])); document.getElementById('productImageDrop').addEventListener('dragover', event => { event.preventDefault(); }); document.getElementById('productImageDrop').addEventListener('drop', event => { event.preventDefault(); importProductImage(event.dataTransfer.files[0]); }); document.getElementById('importResearchTextButton').addEventListener('click', addResearchText); document.getElementById('analyzeResearchButton').addEventListener('click', extractResearchSignals); document.getElementById('generateDraftButton').addEventListener('click', generateResearchDraft); document.getElementById('clearResearchButton').addEventListener('click', clearResearch); document.getElementById('showExtensionHelp').addEventListener('click', () => showToast('Open a competitor page in Amazon or Flipkart, then choose Save as competitor reference in the extension.')); document.getElementById('captureList').addEventListener('click', event => { const button = event.target.closest('[data-remove-source]'); if (!button) return; state.research.sources.splice(Number(button.dataset.removeSource), 1); saveState(); renderResearch(); }); document.getElementById('researchDraftPreview').addEventListener('click', event => { if (event.target.closest('#openGeneratedDraft')) navigate('listing'); }); document.getElementById('productImagePreview').addEventListener('click', event => { if (event.target.closest('#removeProductImage')) { state.research.imageData = ''; saveState(); renderResearchImage(); } }); document.querySelectorAll('#view-research input, #view-research select').forEach(element => element.addEventListener('change', captureResearchFacts));
+  const ruleDialog = document.getElementById('ruleDialog');
+  const extHelpDialog = document.getElementById('extensionHelpDialog');
+  document.getElementById('addRuleButton').addEventListener('click', openRuleDialog);
+  document.getElementById('closeRuleDialog')?.addEventListener('click', () => ruleDialog?.close());
+  document.getElementById('cancelRuleDialog')?.addEventListener('click', () => ruleDialog?.close());
+  document.getElementById('createRuleForm')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const title = getValue('newRuleTitle').trim();
+    const text = getValue('newRuleText').trim();
+    if (!title || !text) return;
+    state.rules.unshift({
+      id: `r${Date.now()}`,
+      category: getValue('newRuleCategory') || 'Listing',
+      confidence: getValue('newRuleConfidence') || 'Working rule',
+      title,
+      text,
+      evidence: getValue('newRuleEvidence').trim() || 'My observation',
+      checkType: getValue('newRuleCheckType') || ''
+    });
+    saveState();
+    renderRules();
+    ruleDialog?.close();
+    event.target.reset();
+    showToast('Rule saved to your library.');
+  });
+  document.getElementById('importDailyCsvButton')?.addEventListener('click', () => importDailyCsvText(getValue('dailyCsvPaste')));
+  document.getElementById('dailyCsvFile')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    importDailyCsvText(await file.text());
+    event.target.value = '';
+  });
+  document.getElementById('importManualJsonButton')?.addEventListener('click', () => importManualJsonCaptures(getValue('manualJsonImportText')));
+  document.getElementById('manualJsonImportFile')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    await importManualJsonCaptures(await file.text());
+    event.target.value = '';
+  });
+  document.getElementById('closeExtensionHelpDialog')?.addEventListener('click', () => extHelpDialog?.close());
+  document.getElementById('doneExtensionHelpDialog')?.addEventListener('click', () => extHelpDialog?.close());
+  document.getElementById('goToExtensionSetupButton')?.addEventListener('click', () => { extHelpDialog?.close(); navigate('backup'); });
+  document.getElementById('copyListingButton').addEventListener('click', copyListing); document.getElementById('improveListingButton').addEventListener('click', improveListing); document.getElementById('resetListingButton').addEventListener('click', resetListing); document.getElementById('exportButton').addEventListener('click', exportBackup); document.getElementById('resetAllButton').addEventListener('click', resetAll); document.getElementById('saveDailyButton').addEventListener('click', saveDaily); document.getElementById('saveExperimentButton').addEventListener('click', saveExperiment); document.getElementById('productImageInput').addEventListener('change', event => importProductImage(event.target.files[0])); document.getElementById('productImageDrop').addEventListener('dragover', event => { event.preventDefault(); }); document.getElementById('productImageDrop').addEventListener('drop', event => { event.preventDefault(); importProductImage(event.dataTransfer.files[0]); }); document.getElementById('importResearchTextButton').addEventListener('click', addResearchText); document.getElementById('analyzeResearchButton').addEventListener('click', extractResearchSignals); document.getElementById('generateDraftButton').addEventListener('click', generateResearchDraft); document.getElementById('clearResearchButton').addEventListener('click', clearResearch); document.getElementById('showExtensionHelp').addEventListener('click', () => extHelpDialog?.showModal()); document.getElementById('captureList').addEventListener('click', event => { const button = event.target.closest('[data-remove-source]'); if (!button) return; state.research.sources.splice(Number(button.dataset.removeSource), 1); saveState(); renderResearch(); }); document.getElementById('researchDraftPreview').addEventListener('click', event => { if (event.target.closest('#openGeneratedDraft')) navigate('listing'); }); document.getElementById('productImagePreview').addEventListener('click', event => { if (event.target.closest('#removeProductImage')) { state.research.imageData = ''; saveState(); renderResearchImage(); } }); document.querySelectorAll('#view-research input, #view-research select').forEach(element => element.addEventListener('change', captureResearchFacts));
   document.getElementById('productCaptureDetails').addEventListener('click', event => {
     const useButton = event.target.closest('[data-use-product-capture]');
     if (useButton) {
@@ -1385,6 +1619,7 @@ function showStorageGate(message) {
 async function initializeApp() {
   try {
     state = await loadState();
+    ensureStarterRules();
     document.getElementById('topbarDate').textContent = fullDate(todayISO());
     fillForms(); bindEvents(); renderProductSwitcher(); renderProducts(); renderAll(); renderResearch(); renderBackupHistory(); checkLocalServer(true); await importCaptureFromHash();
   } catch (error) {

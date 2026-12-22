@@ -379,3 +379,30 @@ test('generateListingDraft filters review noise words and hyphenated title dupli
   assert.equal(/\b(chat|history|helpful|report|verified|purchase|colour|reviewed)\b/i.test(draft.title.text), false);
   assert.equal((draft.title.text.match(/montessori/gi) || []).length, 1);
 });
+
+test('parseDailyCsv handles Amazon/Flipkart headers, quoted commas, DD/MM/YYYY dates and skips blank rows', () => {
+  const csv = [
+    'Date,Marketplace,Sessions,Clicks,Units Ordered,Returns,Ordered Product Sales,Ad Spend,Notes',
+    '2026-12-20,Amazon India,"1,200",45,6,1,"₹3,594",250,"Updated, title"',
+    '21/12/2026,,85,12,2,0,1198,90,Normal day',
+    'bad-row,,0,0,0,0,0,0,ignored'
+  ].join('\n');
+
+  const rows = logic.parseDailyCsv(csv, 'Flipkart');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].date, '2026-12-20');
+  assert.equal(rows[0].visits, 1200);
+  assert.equal(rows[0].orders, 6);
+  assert.equal(rows[0].sales, 3594);
+  assert.equal(rows[0].notes, 'Updated, title');
+  assert.equal(rows[1].date, '2026-12-21');
+  assert.equal(rows[1].marketplace, 'Flipkart');
+});
+
+test('economics price floor responds to editable minimum contribution target', () => {
+  const input = { price: 999, gst: 18, cost: 300, packaging: 30, feeRate: 15, fixedFee: 40, shipping: 70, ad: 100, returnRate: 10, returnCost: 120 };
+  const floor50 = logic.calculateEconomics(input, 50).priceFloor;
+  const floor150 = logic.calculateEconomics(input, 150).priceFloor;
+  assert.equal(floor50, 864);
+  assert.ok(floor150 > floor50);
+});

@@ -954,6 +954,72 @@
     };
   }
 
+  function parseDailyCsv(csvText, defaultMarketplace = 'Both') {
+    const lines = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return [];
+    const splitLine = line => {
+      const cells = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { current += '"'; i += 1; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          cells.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      cells.push(current.trim());
+      return cells;
+    };
+    const headers = splitLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+    const findCol = patterns => headers.findIndex(h => patterns.some(p => h === p || h.includes(p)));
+    const idx = {
+      date: findCol(['date', 'day']),
+      marketplace: findCol(['marketplace', 'channel', 'platform']),
+      visits: findCol(['visits', 'sessions', 'page views', 'views', 'traffic']),
+      clicks: findCol(['clicks']),
+      orders: findCol(['orders', 'units ordered', 'units', 'qty']),
+      returns: findCol(['returns', 'refunds', 'returned']),
+      sales: findCol(['sales', 'revenue', 'gmv', 'ordered product sales']),
+      adSpend: findCol(['ad spend', 'ads', 'spend', 'adspend']),
+      notes: findCol(['notes', 'note', 'comment'])
+    };
+    const num = value => {
+      const cleaned = String(value || '').replace(/[₹,%\s]/g, '');
+      const parsed = Number(cleaned);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    };
+    const rows = [];
+    for (const line of lines.slice(1)) {
+      const cells = splitLine(line);
+      const rawDate = idx.date >= 0 ? cells[idx.date] : '';
+      const isoMatch = String(rawDate || '').match(/(\d{4}-\d{2}-\d{2})/);
+      const dmyMatch = String(rawDate || '').match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+      const date = isoMatch ? isoMatch[1]
+        : dmyMatch ? `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`
+        : '';
+      if (!date) continue;
+      const row = {
+        date,
+        marketplace: (idx.marketplace >= 0 && cells[idx.marketplace]) || defaultMarketplace,
+        visits: idx.visits >= 0 ? num(cells[idx.visits]) : 0,
+        clicks: idx.clicks >= 0 ? num(cells[idx.clicks]) : 0,
+        orders: idx.orders >= 0 ? num(cells[idx.orders]) : 0,
+        returns: idx.returns >= 0 ? num(cells[idx.returns]) : 0,
+        sales: idx.sales >= 0 ? num(cells[idx.sales]) : 0,
+        adSpend: idx.adSpend >= 0 ? num(cells[idx.adSpend]) : 0,
+        notes: idx.notes >= 0 ? String(cells[idx.notes] || '').trim() : 'CSV import'
+      };
+      if (row.visits || row.orders || row.sales || row.clicks || row.returns) rows.push(row);
+    }
+    return rows;
+  }
+
   window.WOODYZ_LOGIC = {
     calculateEconomics,
     validationForListing,
@@ -965,6 +1031,7 @@
     compareWithCompetitors,
     suggestMarketplaceQueries,
     inferCaptureCategory,
-    autoCategorizeCapture
+    autoCategorizeCapture,
+    parseDailyCsv
   };
 })();
